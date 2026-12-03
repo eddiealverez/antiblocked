@@ -172,6 +172,67 @@ const settingsTab = document.getElementById("settings-tab");
 const adminTab = document.getElementById("admin-tab");
 const logsTab = document.getElementById("logs-tab");
 const appLayout = document.querySelector(".layout");
+const teacherNav = document.getElementById("teacher-nav");
+const teacherOnlyTabButtons = document.querySelectorAll(".tab-btn.teacher-only");
+const tabsTab = document.getElementById("tabs-tab");
+const controlTab = document.getElementById("control-tab");
+const blockingTab = document.getElementById("blocking-tab");
+const historyTab = document.getElementById("history-tab");
+const TEACHER_EXTRA_TABS = [tabsTab, controlTab, blockingTab, historyTab];
+const topbarClock = document.getElementById("topbar-clock");
+const userAvatar = document.getElementById("user-avatar");
+const welcomeProgressBar = document.getElementById("welcome-progress-bar");
+const welcomeProgressText = document.getElementById("welcome-progress-text");
+const welcomeStars = document.getElementById("welcome-stars");
+const navOnlineBadge = document.getElementById("nav-online-badge");
+const navTabsBadge = document.getElementById("nav-tabs-badge");
+const navOnlyAllowedBadge = document.getElementById("nav-only-allowed-badge");
+const statOnline = document.getElementById("stat-online");
+const statOnlineSub = document.getElementById("stat-online-sub");
+const statTabs = document.getElementById("stat-tabs");
+const statLocked = document.getElementById("stat-locked");
+const statMode = document.getElementById("stat-mode");
+const statModeSub = document.getElementById("stat-mode-sub");
+const screensSearchInput = document.getElementById("screens-search");
+const screensFilterSeg = document.getElementById("screens-filter");
+const quickLockAllBtn = document.getElementById("quick-lock-all-btn");
+const quickUnlockAllBtn = document.getElementById("quick-unlock-all-btn");
+const quickMessageBtn = document.getElementById("quick-message-btn");
+const studentsSearchInput = document.getElementById("students-search");
+const tabMgmtSearch = document.getElementById("tab-mgmt-search");
+const tabMgmtDomains = document.getElementById("tab-mgmt-domains");
+const tabMgmtList = document.getElementById("tab-mgmt-list");
+const controlStudentList = document.getElementById("control-student-list");
+const controlSelectedCount = document.getElementById("control-selected-count");
+const controlOpenUrlInput = document.getElementById("control-open-url");
+const controlMessageInput = document.getElementById("control-message");
+const onlyAllowedToggle = document.getElementById("only-allowed-toggle");
+const onlyAllowedSitesInput = document.getElementById("only-allowed-sites");
+const onlyAllowedCard = document.getElementById("only-allowed-card");
+const blockAiOverviewToggle = document.getElementById("block-ai-overview-toggle");
+const enforceSafeSearchToggle = document.getElementById("enforce-safesearch-toggle");
+const blockedKeywordsInput = document.getElementById("blocked-keywords");
+const categoryChips = document.getElementById("category-chips");
+const saveBlockingBtn = document.getElementById("save-blocking-btn");
+const historyEventSeg = document.getElementById("history-event-filter");
+const historyStudentFilter = document.getElementById("history-student-filter");
+const historyGlobalSearch = document.getElementById("history-search");
+const historyList = document.getElementById("history-list");
+const historyStatVisits = document.getElementById("history-stat-visits");
+const historyStatDeleted = document.getElementById("history-stat-deleted");
+const historyStatDomains = document.getElementById("history-stat-domains");
+const promptModal = document.getElementById("prompt-modal");
+const promptModalTitle = document.getElementById("prompt-modal-title");
+const promptModalHelp = document.getElementById("prompt-modal-help");
+const promptModalInput = document.getElementById("prompt-modal-input");
+const promptModalOk = document.getElementById("prompt-modal-ok");
+const promptModalCancel = document.getElementById("prompt-modal-cancel");
+const toastStack = document.getElementById("toast-stack");
+let lastViewEntries = [];
+let screensFilter = "all";
+let historyEventFilter = "all";
+let settingsFormDirty = false;
+const controlSelection = new Set();
 
 let currentUser = null;
 let userProfile = null;
@@ -400,6 +461,7 @@ onAuthStateChanged(auth, async (user) => {
   authView.classList.add("hidden");
   appView.classList.remove("hidden");
   userPill.textContent = user.email;
+  if (userAvatar) userAvatar.textContent = String(user.displayName || user.email || "A").trim().charAt(0).toUpperCase();
   teacherNameInput.value = user.displayName || "";
   await playWelcomeSequence(user);
 
@@ -485,10 +547,7 @@ async function playWelcomeSequence(user) {
 
   lastWelcomeEmail = email;
   welcomeTitle.textContent = formatWelcomeName(user);
-  welcomeSubtitle.textContent = "Preparing your classroom...";
-  welcomeOverlay.classList.remove("hidden");
-  await delay(10000);
-  welcomeOverlay.classList.add("hidden");
+  await runLoadingSequence();
 }
 
 function delay(ms) {
@@ -648,6 +707,9 @@ function resetMainPanels() {
   adminTabBtn.classList.add("hidden");
   logsTabBtn.classList.add("hidden");
   adminSidebarLinks?.classList.add("hidden");
+  teacherNav?.classList.add("hidden");
+  teacherOnlyTabButtons.forEach((btn) => btn.classList.add("hidden"));
+  TEACHER_EXTRA_TABS.forEach((tab) => tab?.classList.add("hidden"));
   document.querySelectorAll(".tab-btn").forEach((btn) => btn.classList.remove("active"));
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.remove("active"));
 }
@@ -665,6 +727,9 @@ function forceSectionVisibility(role) {
   logsTab.classList.toggle("hidden", !showLogs);
   pendingView.classList.toggle("hidden", !showPending);
   adminSidebarLinks?.classList.toggle("hidden", !showAdmin);
+  teacherNav?.classList.toggle("hidden", !showTeacher);
+  teacherOnlyTabButtons.forEach((btn) => btn.classList.toggle("hidden", !showTeacher));
+  TEACHER_EXTRA_TABS.forEach((tab) => tab?.classList.toggle("hidden", !showTeacher));
 }
 
 function activateTab(tabName) {
@@ -2209,6 +2274,7 @@ function setScreenModalPreview(student) {
     screenModalImage.src = "";
     screenModalImage.alt = "Student Offline";
     screenModalImage.classList.add("preview-unavailable", "preview-offline");
+    if (screenModalOfflinePlaceholder) screenModalOfflinePlaceholder.textContent = "Student Offline";
     screenModalOfflinePlaceholder?.classList.remove("hidden");
     return;
   }
@@ -2226,6 +2292,10 @@ function setScreenModalPreview(student) {
   screenModalImage.src = "";
   screenModalImage.alt = student.screenshotReason || "Preview unavailable";
   screenModalImage.classList.add("preview-unavailable");
+  if (screenModalOfflinePlaceholder) {
+    screenModalOfflinePlaceholder.textContent = student.screenshotReason || "Live preview unavailable for this tab";
+    screenModalOfflinePlaceholder.classList.remove("hidden");
+  }
 }
 
 function renderClassroomViews() {
@@ -2265,76 +2335,13 @@ function renderClassroomViews() {
       });
   }
 
-  screensGrid.innerHTML = "";
-  studentsList.innerHTML = "";
-
-  if (!entries.length) {
-    screensGrid.innerHTML = "<p>No students connected yet.</p>";
-    studentsList.innerHTML = "<p>No students connected yet.</p>";
-  }
-
-  entries.forEach((entry) => {
-    const { student, studentId, classId, className } = entry;
-
-    const screenCard = document.createElement("div");
-    screenCard.className = "screen-card";
-    const activeTab = Array.isArray(student.openTabs) ? student.openTabs.find((tab) => tab?.active) : null;
-    const tabCount = Array.isArray(student.openTabs) ? student.openTabs.length : 0;
-    const isOffline = isStudentOffline(student);
-    const studentName = student.displayName || "Student";
-    const initials = studentName
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((part) => part[0]?.toUpperCase() || "")
-      .join("") || "S";
-
-    screenCard.innerHTML = `
-      <div class="screen-card-head">
-        <div class="screen-card-student">
-          <span class="screen-avatar">${initials}</span>
-          <div class="screen-card-student-meta">
-            <strong>${studentName}</strong>
-            <small>${isOffline ? "Offline" : "Online"}</small>
-          </div>
-        </div>
-        <span class="screen-card-menu">⋮</span>
-      </div>
-      ${getScreenPreviewMarkup(student)}
-      <div class="screen-meta">
-        <small>${student.email || "No email"}</small>
-        ${viewingAllClassrooms ? `<div class="screen-tabs-preview">${className}</div>` : ""}
-        <div class="screen-tabs-preview">${activeTab?.title || student.currentUrl || "No active tab info yet"}</div>
-        <div class="screen-chip-row">
-          <span class="screen-chip">${viewingAllClassrooms ? className : "Live Screen"}</span>
-          <span class="screen-chip muted">${tabCount} tab${tabCount === 1 ? "" : "s"}</span>
-        </div>
-      </div>
-    `;
-    screenCard.addEventListener("click", () => openScreenModal(studentId, classId, student, className));
-    screensGrid.appendChild(screenCard);
-
-    const row = document.createElement("div");
-    row.className = "student-row";
-    row.innerHTML = `
-      <div>
-        <strong>${student.displayName || "Student"}</strong><br>
-        ${student.email || "No email"}
-        ${viewingAllClassrooms ? `<br><small>${className}</small>` : ""}
-      </div>
-    `;
-
-    const removeBtn = document.createElement("button");
-    removeBtn.className = "btn danger";
-    removeBtn.textContent = "Remove";
-    removeBtn.addEventListener("click", async (event) => {
-      event.stopPropagation();
-      await removeStudentFromClassroom(studentId, classId);
-    });
-
-    row.appendChild(removeBtn);
-    studentsList.appendChild(row);
-  });
+  lastViewEntries = entries;
+  renderScreensGrid(entries);
+  renderStudentsTable(entries);
+  renderSessionStats(entries, settings);
+  renderTabManagement(entries);
+  renderControlTargets(entries);
+  renderHistoryView(entries);
 
   if (!screenModal.classList.contains("hidden") && selectedStudentContext) {
     const focusedStudent = viewingAllClassrooms
@@ -2380,9 +2387,16 @@ function renderClassroomViews() {
   settingsClassTypeInput.disabled = viewingAllClassrooms;
   saveSettingsBtn.disabled = viewingAllClassrooms;
   openTestModeBtn.disabled = viewingAllClassrooms || !classRefPath;
-  openTestModeBtn.textContent = viewingAllClassrooms
-    ? "Test Mode"
-    : (settings.testModeEnabled ? "Test Mode On" : "Test Mode");
+  const testModeOn = !viewingAllClassrooms && Boolean(settings.testModeEnabled);
+  openTestModeBtn.classList.toggle("is-on", testModeOn);
+  openTestModeBtn.innerHTML = `<svg class="ico"><use href="#i-test"/></svg>${testModeOn ? "Test Mode On" : "Test Mode"}`;
+  [onlyAllowedToggle, onlyAllowedSitesInput, blockAiOverviewToggle, enforceSafeSearchToggle, blockedKeywordsInput, saveBlockingBtn]
+    .forEach((el) => { if (el) el.disabled = viewingAllClassrooms; });
+  navOnlyAllowedBadge?.classList.toggle("hidden", viewingAllClassrooms || !settings.onlyAllowedSitesEnabled);
+  if (settingsFormDirty) {
+    syncCategoryChips();
+    return;
+  }
   settingsClassNameInput.value = viewingAllClassrooms ? "" : (classroomData?.className || "");
   settingsClassTypeInput.value = viewingAllClassrooms ? "Other" : (classroomData?.classType || "Other");
   teacherWatchVisibilityToggle.checked = viewingAllClassrooms ? false : Boolean(settings.showScreenWatchStatus);
@@ -2404,6 +2418,14 @@ function renderClassroomViews() {
   Array.from(blockedCategoriesSelect.options).forEach((option) => {
     option.selected = selectedCategories.has(option.value);
   });
+
+  onlyAllowedToggle.checked = !viewingAllClassrooms && Boolean(settings.onlyAllowedSitesEnabled);
+  onlyAllowedSitesInput.value = viewingAllClassrooms ? "" : (settings.onlyAllowedSites || []).join("\n");
+  blockAiOverviewToggle.checked = viewingAllClassrooms ? true : settings.blockAiOverview !== false;
+  enforceSafeSearchToggle.checked = !viewingAllClassrooms && Boolean(settings.enforceSafeSearch);
+  blockedKeywordsInput.value = viewingAllClassrooms ? "" : (settings.blockedKeywords || []).join("\n");
+  onlyAllowedCard?.classList.toggle("is-on", onlyAllowedToggle.checked);
+  syncCategoryChips();
 }
 
 function watchPendingStudents() {
@@ -2584,6 +2606,7 @@ async function selectClassroom(classId) {
   if (!currentUser || !classId) return;
   viewingAllClassrooms = false;
   activeTeacherClassId = classId;
+  settingsFormDirty = false;
   allClassroomSelection.add(classId);
   selectedStudentContext = null;
   await update(ref(db, `users/${currentUser.uid}`), {
@@ -2604,6 +2627,7 @@ function openAllClassroomsView() {
   }
 
   viewingAllClassrooms = true;
+  settingsFormDirty = false;
   activeTeacherClassId = null;
   selectedStudentContext = null;
   classRefPath = "";
@@ -3058,6 +3082,15 @@ async function saveClassroomSettings() {
     .filter(Boolean)
     .concat(RESTRICTED_DISTRICT_DOMAIN)));
   const showScreenWatchStatus = Boolean(teacherWatchVisibilityToggle.checked);
+  const onlyAllowedSites = Array.from(new Set(onlyAllowedSitesInput.value
+    .split(/[\n,;]+/)
+    .map((link) => normalizeAllowedLinkEntry(link))
+    .filter(Boolean)));
+  const blockedKeywords = Array.from(new Set(blockedKeywordsInput.value
+    .split(/[\n,;]+/)
+    .map((keyword) => keyword.trim().toLowerCase())
+    .filter((keyword) => keyword.length >= 2)));
+  settingsFormDirty = false;
 
   const isTeacher = userProfile?.role === "teacher";
 
@@ -3074,6 +3107,11 @@ async function saveClassroomSettings() {
     blockedCategories: categories,
     allowedLinks,
     showScreenWatchStatus,
+    onlyAllowedSitesEnabled: Boolean(onlyAllowedToggle.checked),
+    onlyAllowedSites,
+    blockAiOverview: Boolean(blockAiOverviewToggle.checked),
+    enforceSafeSearch: Boolean(enforceSafeSearchToggle.checked),
+    blockedKeywords,
     policyUpdatedAt: Date.now(),
     updatedAt: Date.now(),
     updatedBy: currentUser?.uid || null
@@ -3361,5 +3399,845 @@ async function assignStudentToClassroom(studentId, classId) {
     classType: classroom.classType || "",
     teacherName: classroom.teacherName || "",
     updatedAt: Date.now()
+  });
+}
+
+/* ===================================================================
+   Dashboard v2: loader, screens, students, tabs, control, blocking,
+   history, toasts.
+   =================================================================== */
+
+const BLOCK_CATEGORY_META = {
+  social: { label: "Social Media", emoji: "💬" },
+  games: { label: "Games", emoji: "🎮" },
+  adult: { label: "Adult Content", emoji: "🔞" },
+  streaming: { label: "Streaming Video", emoji: "📺" },
+  shopping: { label: "Shopping", emoji: "🛍️" },
+  chat: { label: "Chat & Messaging", emoji: "📨" },
+  news: { label: "News", emoji: "📰" },
+  sports: { label: "Sports", emoji: "🏀" },
+  music: { label: "Music", emoji: "🎵" },
+  "ai-tools": { label: "AI Tools", emoji: "🤖" },
+  "vpn-proxy": { label: "VPN / Proxy", emoji: "🕳️" },
+  gambling: { label: "Gambling", emoji: "🎰" }
+};
+
+function esc(value) {
+  return sanitizeText(value ?? "");
+}
+
+function studentInitials(name) {
+  return String(name || "Student")
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase() || "")
+    .join("") || "S";
+}
+
+function nameHue(value) {
+  let hash = 0;
+  const text = String(value || "");
+  for (let i = 0; i < text.length; i += 1) hash = (hash * 31 + text.charCodeAt(i)) % 360;
+  return hash;
+}
+
+function entryStatus(student) {
+  if (isStudentOffline(student)) return "offline";
+  if (student?.lockUrl) return "locked";
+  return "online";
+}
+
+function entryActiveTab(student) {
+  return Array.isArray(student?.openTabs) ? student.openTabs.find((tab) => tab?.active) : null;
+}
+
+function entryTabs(student) {
+  return Array.isArray(student?.openTabs) ? student.openTabs.filter(Boolean) : [];
+}
+
+/* ---------- Loading sequence ---------- */
+
+function seedWelcomeStars() {
+  if (!welcomeStars || welcomeStars.childElementCount) return;
+  const frag = document.createDocumentFragment();
+  for (let i = 0; i < 70; i += 1) {
+    const star = document.createElement("span");
+    star.style.left = `${Math.random() * 100}%`;
+    star.style.top = `${Math.random() * 100}%`;
+    star.style.animationDelay = `${(Math.random() * 4).toFixed(2)}s`;
+    star.style.animationDuration = `${(2.5 + Math.random() * 3).toFixed(2)}s`;
+    const size = Math.random() < 0.15 ? 3 : Math.random() < 0.5 ? 2 : 1;
+    star.style.width = `${size}px`;
+    star.style.height = `${size}px`;
+    frag.appendChild(star);
+  }
+  welcomeStars.appendChild(frag);
+}
+
+async function runLoadingSequence() {
+  const steps = Array.from(document.querySelectorAll("#welcome-steps li"));
+  const subtitles = [
+    "Signing you in",
+    "Syncing district policies",
+    "Loading your classrooms",
+    "Connecting to student devices"
+  ];
+  const duration = 5200;
+  seedWelcomeStars();
+  steps.forEach((li) => li.classList.remove("active", "done"));
+  welcomeOverlay.classList.remove("hidden", "leaving");
+
+  await new Promise((resolve) => {
+    const startedAt = performance.now();
+    const tick = (now) => {
+      const t = Math.min(1, (now - startedAt) / duration);
+      const eased = 1 - Math.pow(1 - t, 2.2);
+      const pct = Math.round(eased * 100);
+      if (welcomeProgressBar) welcomeProgressBar.style.width = `${pct}%`;
+      if (welcomeProgressText) welcomeProgressText.textContent = `${pct}%`;
+      const stepIndex = Math.min(steps.length - 1, Math.floor(eased * steps.length));
+      steps.forEach((li, i) => {
+        li.classList.toggle("done", i < stepIndex || t >= 1);
+        li.classList.toggle("active", i === stepIndex && t < 1);
+      });
+      const label = subtitles[stepIndex] || subtitles[2];
+      if (welcomeSubtitle && welcomeSubtitle.dataset.label !== label) {
+        welcomeSubtitle.dataset.label = label;
+        welcomeSubtitle.innerHTML = `${label}<span class="dots"><i>.</i><i>.</i><i>.</i></span>`;
+      }
+      if (t < 1) {
+        requestAnimationFrame(tick);
+      } else {
+        resolve();
+      }
+    };
+    requestAnimationFrame(tick);
+  });
+
+  welcomeSubtitle.innerHTML = "You're all set";
+  await delay(450);
+  welcomeOverlay.classList.add("leaving");
+  await delay(700);
+  welcomeOverlay.classList.add("hidden");
+  welcomeOverlay.classList.remove("leaving");
+}
+
+/* ---------- Toasts (mirrors the status banner) ---------- */
+
+let lastToastText = "";
+const QUIET_STATUS_MESSAGES = new Set([
+  "Approved.",
+  "Owner console enabled.",
+  "Returned to district admin controls."
+]);
+let lastToastAt = 0;
+
+function showToast(text, tone = "info") {
+  if (!toastStack || !text) return;
+  const now = Date.now();
+  if (text === lastToastText && now - lastToastAt < 4000) return;
+  lastToastText = text;
+  lastToastAt = now;
+  const toast = document.createElement("div");
+  const lower = text.toLowerCase();
+  const autoTone = /error|fail|denied|cannot|can't|restriction/.test(lower)
+    ? "error"
+    : /blocked|locked|sent|saved|enabled|synced|unblocked|copied|added|removed/.test(lower) ? "success" : tone;
+  toast.className = `toast ${autoTone}`;
+  toast.textContent = text;
+  toastStack.appendChild(toast);
+  while (toastStack.childElementCount > 4) toastStack.firstElementChild.remove();
+  setTimeout(() => toast.classList.add("out"), 3600);
+  setTimeout(() => toast.remove(), 4100);
+}
+
+new MutationObserver(() => {
+  const text = statusBanner.textContent.trim();
+  if (text && !QUIET_STATUS_MESSAGES.has(text)) showToast(text);
+}).observe(statusBanner, { childList: true, characterData: true, subtree: true });
+
+/* ---------- Topbar clock ---------- */
+
+function updateTopbarClock() {
+  if (!topbarClock) return;
+  topbarClock.textContent = new Date().toLocaleString([], {
+    weekday: "short", hour: "numeric", minute: "2-digit"
+  });
+}
+updateTopbarClock();
+setInterval(updateTopbarClock, 15000);
+
+/* ---------- Prompt modal ---------- */
+
+function askText({ title, help = "", placeholder = "", okLabel = "Send", initial = "" }) {
+  return new Promise((resolve) => {
+    promptModalTitle.textContent = title;
+    promptModalHelp.textContent = help;
+    promptModalInput.placeholder = placeholder;
+    promptModalInput.value = initial;
+    promptModalOk.textContent = okLabel;
+    promptModal.classList.remove("hidden");
+    setTimeout(() => promptModalInput.focus(), 30);
+
+    const finish = (value) => {
+      promptModal.classList.add("hidden");
+      promptModalOk.removeEventListener("click", onOk);
+      promptModalCancel.removeEventListener("click", onCancel);
+      promptModalInput.removeEventListener("keydown", onKey);
+      resolve(value);
+    };
+    const onOk = () => finish(promptModalInput.value.trim() || null);
+    const onCancel = () => finish(null);
+    const onKey = (event) => {
+      if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        onOk();
+      }
+      if (event.key === "Escape") onCancel();
+    };
+    promptModalOk.addEventListener("click", onOk);
+    promptModalCancel.addEventListener("click", onCancel);
+    promptModalInput.addEventListener("keydown", onKey);
+  });
+}
+
+function normalizeOpenUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const withScheme = /^https?:\/\//i.test(raw) ? raw : `https://${raw}`;
+  try {
+    const parsed = new URL(withScheme);
+    return /^https?:$/.test(parsed.protocol) ? parsed.toString() : "";
+  } catch {
+    return "";
+  }
+}
+
+/* ---------- Commands ---------- */
+
+const COMMAND_LABELS = {
+  LOCK_URL: "Locked",
+  UNLOCK_URL: "Unlocked",
+  OPEN_URL: "Opened link for",
+  SEND_MESSAGE: "Message sent to",
+  CLOSE_ALL_TABS: "Closed all tabs for",
+  REFRESH_TAB: "Refreshed tab for",
+  FOCUS_TAB: "Focused tab for",
+  CLOSE_TAB: "Closed tab for"
+};
+
+async function sendCommandToEntries(targetEntries, type, extra = {}) {
+  const list = (targetEntries || []).filter((entry) => entry?.studentId && entry?.classId);
+  if (!list.length) {
+    statusBanner.textContent = "Select at least one student first.";
+    return;
+  }
+  const payloadBase = {
+    type,
+    createdAt: Date.now(),
+    teacherName: userProfile?.displayName || currentUser?.displayName || "Your teacher",
+    ...extra
+  };
+  await Promise.all(list.map((entry) => push(ref(db, `classrooms/${entry.classId}/commands`), {
+    ...payloadBase,
+    targetStudentId: entry.studentId
+  })));
+  const who = list.length === 1 ? (list[0].student?.displayName || "student") : `${list.length} students`;
+  statusBanner.textContent = `${COMMAND_LABELS[type] || "Sent command to"} ${who}`;
+}
+
+async function runInteractiveCommand(targetEntries, type) {
+  if (type === "SEND_MESSAGE") {
+    const message = await askText({
+      title: "Send a message",
+      help: targetEntries.length === 1
+        ? `It pops up on ${targetEntries[0].student?.displayName || "the student"}'s screen.`
+        : `It pops up on ${targetEntries.length} screens.`,
+      placeholder: "Eyes up front, please!"
+    });
+    if (!message) return;
+    await sendCommandToEntries(targetEntries, type, { message: message.slice(0, 500) });
+    return;
+  }
+  if (type === "OPEN_URL") {
+    const value = await askText({ title: "Open a website", help: "Opens in a new tab on each device.", placeholder: "https://docs.google.com/...", okLabel: "Open" });
+    if (!value) return;
+    const url = normalizeOpenUrl(value);
+    if (!url) {
+      statusBanner.textContent = "That doesn't look like a valid web address.";
+      return;
+    }
+    await sendCommandToEntries(targetEntries, type, { url });
+    return;
+  }
+  if (type === "CLOSE_ALL_TABS" && !window.confirm(`Close every tab for ${targetEntries.length === 1 ? (targetEntries[0].student?.displayName || "this student") : `${targetEntries.length} students`}?`)) {
+    return;
+  }
+  await sendCommandToEntries(targetEntries, type);
+}
+
+function getFocusedEntry() {
+  if (!selectedStudentContext) return null;
+  return lastViewEntries.find((entry) => entry.studentId === selectedStudentContext.studentId
+    && entry.classId === selectedStudentContext.classId) || null;
+}
+
+document.querySelectorAll("[data-modal-action]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const entry = getFocusedEntry();
+    if (!entry) return;
+    runInteractiveCommand([entry], btn.dataset.modalAction);
+  });
+});
+
+quickLockAllBtn?.addEventListener("click", () => {
+  const targets = lastViewEntries.filter((entry) => !isStudentOffline(entry.student));
+  if (!targets.length) {
+    statusBanner.textContent = "No online students to lock.";
+    return;
+  }
+  sendCommandToEntries(targets, "LOCK_URL");
+});
+quickUnlockAllBtn?.addEventListener("click", () => sendCommandToEntries(lastViewEntries, "UNLOCK_URL"));
+quickMessageBtn?.addEventListener("click", () => {
+  const targets = lastViewEntries.filter((entry) => !isStudentOffline(entry.student));
+  if (!targets.length) {
+    statusBanner.textContent = "No online students to message.";
+    return;
+  }
+  runInteractiveCommand(targets, "SEND_MESSAGE");
+});
+
+/* ---------- Screens grid ---------- */
+
+screensFilterSeg?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-filter]");
+  if (!btn) return;
+  screensFilter = btn.dataset.filter;
+  screensFilterSeg.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+  renderScreensGrid(lastViewEntries);
+});
+screensSearchInput?.addEventListener("input", () => renderScreensGrid(lastViewEntries));
+
+function renderScreensGrid(entries) {
+  const query = String(screensSearchInput?.value || "").trim().toLowerCase();
+  const filtered = entries.filter((entry) => {
+    const status = entryStatus(entry.student);
+    if (screensFilter === "online" && status === "offline") return false;
+    if (screensFilter === "offline" && status !== "offline") return false;
+    if (screensFilter === "locked" && status !== "locked") return false;
+    if (!query) return true;
+    const active = entryActiveTab(entry.student);
+    return [entry.student?.displayName, entry.student?.email, entry.student?.currentUrl, active?.title, entry.className]
+      .some((v) => String(v || "").toLowerCase().includes(query));
+  });
+
+  filtered.sort((a, b) => {
+    const order = { online: 0, locked: 1, offline: 2 };
+    const diff = order[entryStatus(a.student)] - order[entryStatus(b.student)];
+    if (diff) return diff;
+    return String(a.student?.displayName || "").localeCompare(String(b.student?.displayName || ""));
+  });
+
+  screensGrid.innerHTML = "";
+  if (!entries.length) {
+    screensGrid.innerHTML = `
+      <div class="empty-state">
+        <div class="empty-ico"><svg class="ico"><use href="#i-screens"/></svg></div>
+        <h3>No students connected yet</h3>
+        <p>Share your district code. Students appear here as soon as the AntiBlocked extension checks in.</p>
+      </div>`;
+    return;
+  }
+  if (!filtered.length) {
+    screensGrid.innerHTML = '<div class="empty-state small"><p>No students match this filter.</p></div>';
+    return;
+  }
+
+  filtered.forEach((entry, index) => {
+    const { student, studentId, classId, className } = entry;
+    const status = entryStatus(student);
+    const tabs = entryTabs(student);
+    const active = entryActiveTab(student);
+    const name = student.displayName || "Student";
+    const domain = getDomainFromUrl(active?.url || student.currentUrl || "");
+    const card = document.createElement("div");
+    card.className = `screen-card is-${status}`;
+    card.style.setProperty("--i", String(Math.min(index, 20)));
+    card.innerHTML = `
+      <div class="screen-card-head">
+        <div class="screen-card-student">
+          <span class="screen-avatar" style="--hue:${nameHue(name)}">${esc(studentInitials(name))}</span>
+          <div class="screen-card-student-meta">
+            <strong>${esc(name)}</strong>
+            <small><span class="status-dot"></span>${status === "offline" ? "Offline" : status === "locked" ? "Locked" : "Online"}</small>
+          </div>
+        </div>
+        <div class="screen-card-quick">
+          <button class="mini-btn" data-act="${status === "locked" ? "unlock" : "lock"}" title="${status === "locked" ? "Unlock" : "Lock"}"><svg class="ico"><use href="#i-${status === "locked" ? "unlock" : "lock"}"/></svg></button>
+          <button class="mini-btn" data-act="message" title="Message"><svg class="ico"><use href="#i-message"/></svg></button>
+        </div>
+      </div>
+      <div class="screen-preview">
+        ${getScreenPreviewMarkup(student)}
+        ${status === "locked" ? '<div class="lock-veil"><svg class="ico"><use href="#i-lock"/></svg><span>Screen locked</span></div>' : ""}
+      </div>
+      <div class="screen-meta">
+        <div class="screen-site">
+          <span class="site-badge" style="--hue:${nameHue(domain)}">${esc((domain || "?").charAt(0).toUpperCase())}</span>
+          <span class="screen-site-title">${esc(active?.title || student.currentUrl || "No active tab yet")}</span>
+        </div>
+        <div class="screen-chip-row">
+          <span class="screen-chip">${esc(viewingAllClassrooms ? className : (domain || "—"))}</span>
+          <span class="screen-chip muted">${tabs.length} tab${tabs.length === 1 ? "" : "s"}</span>
+        </div>
+      </div>
+    `;
+    card.addEventListener("click", (event) => {
+      const actBtn = event.target.closest("[data-act]");
+      if (actBtn) {
+        event.stopPropagation();
+        const act = actBtn.dataset.act;
+        if (act === "lock") sendCommandToEntries([entry], "LOCK_URL");
+        if (act === "unlock") sendCommandToEntries([entry], "UNLOCK_URL");
+        if (act === "message") runInteractiveCommand([entry], "SEND_MESSAGE");
+        return;
+      }
+      openScreenModal(studentId, classId, student, viewingAllClassrooms ? className : "");
+    });
+    screensGrid.appendChild(card);
+  });
+}
+
+function renderSessionStats(entries, settings = {}) {
+  const online = entries.filter((e) => !isStudentOffline(e.student)).length;
+  const locked = entries.filter((e) => entryStatus(e.student) === "locked").length;
+  const tabs = entries.reduce((sum, e) => sum + (isStudentOffline(e.student) ? 0 : entryTabs(e.student).length), 0);
+  if (statOnline) statOnline.textContent = String(online);
+  if (statOnlineSub) statOnlineSub.textContent = `of ${entries.length} student${entries.length === 1 ? "" : "s"}`;
+  if (statTabs) statTabs.textContent = String(tabs);
+  if (statLocked) statLocked.textContent = String(locked);
+  let mode = "Standard";
+  let modeSub = "normal blocking";
+  if (viewingAllClassrooms) {
+    mode = "Multi-class";
+    modeSub = "viewing several classes";
+  } else if (settings.testModeEnabled) {
+    mode = "Test Mode";
+    modeSub = `${(settings.testModeAllowedLinks || []).length} allowed links`;
+  } else if (settings.onlyAllowedSitesEnabled) {
+    mode = "Allowlist";
+    modeSub = `${(settings.onlyAllowedSites || []).length} sites + Google`;
+  }
+  if (statMode) statMode.textContent = mode;
+  if (statModeSub) statModeSub.textContent = modeSub;
+  if (navOnlineBadge) navOnlineBadge.textContent = entries.length ? `${online}` : "";
+  if (navTabsBadge) navTabsBadge.textContent = tabs ? String(tabs) : "";
+}
+
+/* ---------- Student management ---------- */
+
+studentsSearchInput?.addEventListener("input", () => renderStudentsTable(lastViewEntries));
+
+function renderStudentsTable(entries) {
+  const query = String(studentsSearchInput?.value || "").trim().toLowerCase();
+  const filtered = entries
+    .filter((entry) => !query || [entry.student?.displayName, entry.student?.email, entry.className]
+      .some((v) => String(v || "").toLowerCase().includes(query)))
+    .sort((a, b) => String(a.student?.displayName || "").localeCompare(String(b.student?.displayName || "")));
+
+  studentsList.innerHTML = "";
+  if (!filtered.length) {
+    studentsList.innerHTML = `<div class="empty-state small"><p>${entries.length ? "No students match your search." : "No students in this class yet. Use “Add students” to enroll from your district."}</p></div>`;
+    return;
+  }
+
+  filtered.forEach((entry) => {
+    const { student, studentId, classId, className } = entry;
+    const status = entryStatus(student);
+    const active = entryActiveTab(student);
+    const domain = getDomainFromUrl(active?.url || student.currentUrl || "");
+    const name = student.displayName || "Student";
+    const row = document.createElement("div");
+    row.className = "student-row students-cols";
+    row.innerHTML = `
+      <div class="cell-student">
+        <span class="screen-avatar" style="--hue:${nameHue(name)}">${esc(studentInitials(name))}</span>
+        <div>
+          <strong>${esc(name)}</strong>
+          <small>${esc(student.email || "No email")}${viewingAllClassrooms ? ` · ${esc(className)}` : ""}</small>
+        </div>
+      </div>
+      <div><span class="pill ${status}"><span class="status-dot"></span>${status === "offline" ? "Offline" : status === "locked" ? "Locked" : "Online"}</span></div>
+      <div class="cell-site">${status === "offline" ? '<span class="muted">—</span>' : esc(domain || "—")}</div>
+      <div class="cell-tabs">${status === "offline" ? "—" : entryTabs(student).length}</div>
+      <div class="right row-actions">
+        <button class="btn sm" data-row="view"><svg class="ico"><use href="#i-eye"/></svg>View</button>
+        <button class="btn sm" data-row="${status === "locked" ? "unlock" : "lock"}"><svg class="ico"><use href="#i-${status === "locked" ? "unlock" : "lock"}"/></svg>${status === "locked" ? "Unlock" : "Lock"}</button>
+        <button class="btn sm danger" data-row="remove"><svg class="ico"><use href="#i-trash"/></svg>Remove</button>
+      </div>
+    `;
+    row.addEventListener("click", async (event) => {
+      const btn = event.target.closest("[data-row]");
+      if (!btn) return;
+      event.stopPropagation();
+      const act = btn.dataset.row;
+      if (act === "view") openScreenModal(studentId, classId, student, viewingAllClassrooms ? className : "");
+      if (act === "lock") sendCommandToEntries([entry], "LOCK_URL");
+      if (act === "unlock") sendCommandToEntries([entry], "UNLOCK_URL");
+      if (act === "remove") {
+        if (!window.confirm(`Remove ${name} from this class?`)) return;
+        await removeStudentFromClassroom(studentId, classId);
+      }
+    });
+    studentsList.appendChild(row);
+  });
+}
+
+/* ---------- Tab management ---------- */
+
+tabMgmtSearch?.addEventListener("input", () => renderTabManagement(lastViewEntries));
+
+function renderTabManagement(entries) {
+  if (!tabMgmtList) return;
+  const query = String(tabMgmtSearch?.value || "").trim().toLowerCase();
+  const onlineEntries = entries.filter((entry) => !isStudentOffline(entry.student));
+
+  const domainCounts = new Map();
+  onlineEntries.forEach((entry) => {
+    entryTabs(entry.student).forEach((tab) => {
+      const domain = getDomainFromUrl(tab.url || "");
+      if (!domain) return;
+      const current = domainCounts.get(domain) || { count: 0, classId: entry.classId };
+      current.count += 1;
+      domainCounts.set(domain, current);
+    });
+  });
+
+  if (tabMgmtDomains) {
+    tabMgmtDomains.innerHTML = "";
+    const top = Array.from(domainCounts.entries()).sort((a, b) => b[1].count - a[1].count).slice(0, 16);
+    if (!top.length) {
+      tabMgmtDomains.innerHTML = '<span class="form-help">No open tabs right now.</span>';
+    }
+    top.forEach(([domain, info]) => {
+      const blocked = isDomainBlockedForClass(domain, info.classId);
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = `domain-chip${blocked ? " blocked" : ""}`;
+      chip.innerHTML = `<span class="site-badge" style="--hue:${nameHue(domain)}">${esc(domain.charAt(0).toUpperCase())}</span>${esc(domain)}<b>${info.count}</b>`;
+      chip.title = blocked ? `Unblock ${domain}` : `Block ${domain} for the class`;
+      chip.addEventListener("click", async () => {
+        if (!blocked && !window.confirm(`Block ${domain} for the class?`)) return;
+        await toggleDomainBlock(domain, info.classId, { source: "tab-management" });
+      });
+      tabMgmtDomains.appendChild(chip);
+    });
+  }
+
+  tabMgmtList.innerHTML = "";
+  if (!onlineEntries.length) {
+    tabMgmtList.innerHTML = '<div class="empty-state small"><p>No students online. Tabs show up here live once they connect.</p></div>';
+    return;
+  }
+
+  let shown = 0;
+  onlineEntries
+    .slice()
+    .sort((a, b) => String(a.student?.displayName || "").localeCompare(String(b.student?.displayName || "")))
+    .forEach((entry) => {
+      const name = entry.student?.displayName || "Student";
+      const tabs = entryTabs(entry.student).filter((tab) => !query
+        || String(tab.title || "").toLowerCase().includes(query)
+        || String(tab.url || "").toLowerCase().includes(query)
+        || name.toLowerCase().includes(query));
+      if (!tabs.length) return;
+      shown += 1;
+
+      const group = document.createElement("div");
+      group.className = "card tab-group";
+      group.innerHTML = `
+        <div class="tab-group-head">
+          <div class="cell-student">
+            <span class="screen-avatar" style="--hue:${nameHue(name)}">${esc(studentInitials(name))}</span>
+            <div><strong>${esc(name)}</strong><small>${tabs.length} tab${tabs.length === 1 ? "" : "s"}${viewingAllClassrooms ? ` · ${esc(entry.className)}` : ""}</small></div>
+          </div>
+          <button class="btn sm danger" data-group="close-all"><svg class="ico"><use href="#i-x"/></svg>Close all</button>
+        </div>
+        <div class="tab-group-rows"></div>
+      `;
+      group.querySelector('[data-group="close-all"]').addEventListener("click", () => runInteractiveCommand([entry], "CLOSE_ALL_TABS"));
+      const rows = group.querySelector(".tab-group-rows");
+
+      tabs.forEach((tab) => {
+        const domain = getDomainFromUrl(tab.url || "");
+        const blocked = isDomainBlockedForClass(domain, entry.classId);
+        const row = document.createElement("div");
+        row.className = `mgmt-tab${tab.active ? " active" : ""}`;
+        row.innerHTML = `
+          <span class="site-badge" style="--hue:${nameHue(domain)}">${esc((domain || "?").charAt(0).toUpperCase())}</span>
+          <div class="mgmt-tab-text">
+            <strong>${esc(tab.title || "Untitled")}</strong>
+            <small>${esc(tab.url || "")}</small>
+          </div>
+          ${tab.active ? '<span class="pill online sm">Active</span>' : ""}
+          <div class="row-actions">
+            <button class="btn sm" data-tab-act="focus" title="Bring to front"><svg class="ico"><use href="#i-eye"/></svg></button>
+            <button class="btn sm ${blocked ? "" : "warn"}" data-tab-act="block" ${domain ? "" : "disabled"}>${blocked ? "Unblock" : "Block"}</button>
+            <button class="btn sm danger" data-tab-act="close" title="Close tab"><svg class="ico"><use href="#i-x"/></svg></button>
+          </div>
+        `;
+        row.addEventListener("click", async (event) => {
+          const btn = event.target.closest("[data-tab-act]");
+          if (!btn) return;
+          const act = btn.dataset.tabAct;
+          if (act === "focus" && typeof tab.id === "number") await sendCommandToEntries([entry], "FOCUS_TAB", { tabId: tab.id });
+          if (act === "close" && typeof tab.id === "number") {
+            row.classList.add("closing");
+            await sendCommandToEntries([entry], "CLOSE_TAB", { tabId: tab.id });
+          }
+          if (act === "block" && domain) {
+            await toggleDomainBlock(domain, entry.classId, { source: "tab-management" });
+            if (!blocked && typeof tab.id === "number") {
+              await sendCommandToEntries([entry], "CLOSE_TAB", { tabId: tab.id });
+            }
+          }
+        });
+        rows.appendChild(row);
+      });
+
+      tabMgmtList.appendChild(group);
+    });
+
+  if (!shown) {
+    tabMgmtList.innerHTML = '<div class="empty-state small"><p>No tabs match your filter.</p></div>';
+  }
+}
+
+/* ---------- Device control ---------- */
+
+function updateControlSelectedCount() {
+  if (controlSelectedCount) {
+    controlSelectedCount.textContent = `${controlSelection.size} selected`;
+  }
+}
+
+function renderControlTargets(entries) {
+  if (!controlStudentList) return;
+  const validIds = new Set(entries.map((e) => e.renderId));
+  Array.from(controlSelection).forEach((id) => { if (!validIds.has(id)) controlSelection.delete(id); });
+
+  controlStudentList.innerHTML = "";
+  if (!entries.length) {
+    controlStudentList.innerHTML = '<p class="form-help">No students in this view.</p>';
+    updateControlSelectedCount();
+    return;
+  }
+  entries
+    .slice()
+    .sort((a, b) => String(a.student?.displayName || "").localeCompare(String(b.student?.displayName || "")))
+    .forEach((entry) => {
+      const name = entry.student?.displayName || "Student";
+      const status = entryStatus(entry.student);
+      const label = document.createElement("label");
+      label.className = `control-student${controlSelection.has(entry.renderId) ? " selected" : ""}`;
+      label.innerHTML = `
+        <input type="checkbox" ${controlSelection.has(entry.renderId) ? "checked" : ""}>
+        <span class="screen-avatar sm" style="--hue:${nameHue(name)}">${esc(studentInitials(name))}</span>
+        <span class="control-student-name">${esc(name)}${viewingAllClassrooms ? `<small>${esc(entry.className)}</small>` : ""}</span>
+        <span class="pill ${status} sm"><span class="status-dot"></span>${status}</span>
+      `;
+      label.querySelector("input").addEventListener("change", (event) => {
+        if (event.target.checked) controlSelection.add(entry.renderId);
+        else controlSelection.delete(entry.renderId);
+        label.classList.toggle("selected", event.target.checked);
+        updateControlSelectedCount();
+      });
+      controlStudentList.appendChild(label);
+    });
+  updateControlSelectedCount();
+}
+
+document.getElementById("control-select-all")?.addEventListener("click", () => {
+  lastViewEntries.forEach((e) => controlSelection.add(e.renderId));
+  renderControlTargets(lastViewEntries);
+});
+document.getElementById("control-select-online")?.addEventListener("click", () => {
+  controlSelection.clear();
+  lastViewEntries.filter((e) => !isStudentOffline(e.student)).forEach((e) => controlSelection.add(e.renderId));
+  renderControlTargets(lastViewEntries);
+});
+document.getElementById("control-select-none")?.addEventListener("click", () => {
+  controlSelection.clear();
+  renderControlTargets(lastViewEntries);
+});
+
+document.querySelectorAll("[data-control-action]").forEach((btn) => {
+  btn.addEventListener("click", async () => {
+    const type = btn.dataset.controlAction;
+    const targets = lastViewEntries.filter((e) => controlSelection.has(e.renderId));
+    if (!targets.length) {
+      statusBanner.textContent = "Select at least one student first.";
+      return;
+    }
+    if (type === "OPEN_URL") {
+      const url = normalizeOpenUrl(controlOpenUrlInput.value);
+      if (!url) {
+        statusBanner.textContent = "Enter a valid web address to open.";
+        controlOpenUrlInput.focus();
+        return;
+      }
+      await sendCommandToEntries(targets, type, { url });
+      return;
+    }
+    if (type === "SEND_MESSAGE") {
+      const message = controlMessageInput.value.trim();
+      if (!message) {
+        statusBanner.textContent = "Type a message first.";
+        controlMessageInput.focus();
+        return;
+      }
+      await sendCommandToEntries(targets, type, { message: message.slice(0, 500) });
+      controlMessageInput.value = "";
+      return;
+    }
+    await runInteractiveCommand(targets, type);
+  });
+});
+
+/* ---------- Advanced blocking ---------- */
+
+function syncCategoryChips() {
+  if (!categoryChips) return;
+  const disabled = blockedCategoriesSelect.disabled;
+  categoryChips.innerHTML = "";
+  Array.from(blockedCategoriesSelect.options).forEach((option) => {
+    const meta = BLOCK_CATEGORY_META[option.value] || { label: option.textContent, emoji: "•" };
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `category-chip${option.selected ? " on" : ""}`;
+    chip.disabled = disabled;
+    chip.innerHTML = `<span class="cat-emoji">${meta.emoji}</span><span>${esc(meta.label)}</span><span class="cat-state">${option.selected ? "Blocked" : "Allowed"}</span>`;
+    chip.addEventListener("click", () => {
+      option.selected = !option.selected;
+      settingsFormDirty = true;
+      syncCategoryChips();
+    });
+    categoryChips.appendChild(chip);
+  });
+}
+
+[blockingTab, settingsTab].forEach((section) => {
+  section?.addEventListener("input", () => { settingsFormDirty = true; });
+  section?.addEventListener("change", () => { settingsFormDirty = true; });
+});
+onlyAllowedToggle?.addEventListener("change", () => {
+  onlyAllowedCard?.classList.toggle("is-on", onlyAllowedToggle.checked);
+});
+saveBlockingBtn?.addEventListener("click", saveClassroomSettings);
+document.querySelectorAll("[data-goto-tab]").forEach((link) => {
+  link.addEventListener("click", (event) => {
+    event.preventDefault();
+    activateTab(link.dataset.gotoTab);
+  });
+});
+syncCategoryChips();
+
+/* ---------- History ---------- */
+
+historyEventSeg?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-filter]");
+  if (!btn) return;
+  historyEventFilter = btn.dataset.filter;
+  historyEventSeg.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+  renderHistoryView(lastViewEntries);
+});
+historyStudentFilter?.addEventListener("change", () => renderHistoryView(lastViewEntries));
+historyGlobalSearch?.addEventListener("input", () => renderHistoryView(lastViewEntries));
+
+function renderHistoryView(entries) {
+  if (!historyList) return;
+
+  if (historyStudentFilter) {
+    const current = historyStudentFilter.value;
+    const options = ['<option value="">All students</option>'].concat(
+      entries
+        .slice()
+        .sort((a, b) => String(a.student?.displayName || "").localeCompare(String(b.student?.displayName || "")))
+        .map((e) => `<option value="${esc(e.renderId)}">${esc(e.student?.displayName || "Student")}</option>`)
+    ).join("");
+    if (historyStudentFilter.dataset.sig !== options) {
+      historyStudentFilter.innerHTML = options;
+      historyStudentFilter.dataset.sig = options;
+      historyStudentFilter.value = entries.some((e) => e.renderId === current) ? current : "";
+    }
+  }
+
+  const studentFilter = historyStudentFilter?.value || "";
+  const query = String(historyGlobalSearch?.value || "").trim().toLowerCase();
+  const all = [];
+  entries.forEach((entry) => {
+    if (studentFilter && entry.renderId !== studentFilter) return;
+    (Array.isArray(entry.student?.tabHistory) ? entry.student.tabHistory : []).forEach((item) => {
+      if (item) all.push({ ...item, entry });
+    });
+  });
+
+  const visits = all.filter((i) => String(i.eventType || "visited").toLowerCase() !== "deleted").length;
+  const deleted = all.length - visits;
+  const domains = new Set(all.map((i) => getDomainFromUrl(i.url || "")).filter(Boolean));
+  if (historyStatVisits) historyStatVisits.textContent = String(visits);
+  if (historyStatDeleted) historyStatDeleted.textContent = String(deleted);
+  if (historyStatDomains) historyStatDomains.textContent = String(domains.size);
+
+  const filtered = all
+    .filter((item) => {
+      const type = String(item.eventType || "visited").toLowerCase();
+      if (historyEventFilter !== "all" && type !== historyEventFilter) return false;
+      if (!query) return true;
+      return String(item.url || "").toLowerCase().includes(query) || String(item.title || "").toLowerCase().includes(query);
+    })
+    .sort((a, b) => (b.at || 0) - (a.at || 0))
+    .slice(0, 300);
+
+  historyList.innerHTML = "";
+  if (!filtered.length) {
+    historyList.innerHTML = `<div class="empty-state small"><p>${all.length ? "Nothing matches these filters." : "No browsing history yet."}</p></div>`;
+    return;
+  }
+
+  let lastDay = "";
+  filtered.forEach((item) => {
+    const date = item.at ? new Date(item.at) : null;
+    const day = date ? date.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" }) : "Earlier";
+    if (day !== lastDay) {
+      lastDay = day;
+      const head = document.createElement("div");
+      head.className = "history-day";
+      head.textContent = day;
+      historyList.appendChild(head);
+    }
+    const type = String(item.eventType || "visited").toLowerCase() === "deleted" ? "deleted" : "visited";
+    const domain = getDomainFromUrl(item.url || "");
+    const blocked = isDomainBlockedForClass(domain, item.entry.classId);
+    const name = item.entry.student?.displayName || "Student";
+    const row = document.createElement("div");
+    row.className = `history-row ${type}`;
+    row.innerHTML = `
+      <span class="history-time">${date ? esc(date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })) : ""}</span>
+      <span class="history-node"></span>
+      <div class="history-main">
+        <div class="history-top">
+          <strong>${esc(item.title || domain || "Untitled")}</strong>
+          <span class="pill ${type === "deleted" ? "locked" : "muted"} sm">${type === "deleted" ? "Deleted" : "Visited"}</span>
+        </div>
+        <small>${esc(item.url || "")}</small>
+        <span class="history-student"><span class="screen-avatar xs" style="--hue:${nameHue(name)}">${esc(studentInitials(name))}</span>${esc(name)}</span>
+      </div>
+      <button class="btn sm ${blocked ? "" : "warn"}" ${domain ? "" : "disabled"}>${blocked ? "Unblock" : "Block"}</button>
+    `;
+    row.querySelector("button").addEventListener("click", () => toggleDomainBlock(domain, item.entry.classId, { source: "history" }));
+    historyList.appendChild(row);
   });
 }

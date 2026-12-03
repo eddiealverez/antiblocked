@@ -7,8 +7,9 @@
   <link rel="icon" type="image/png" href="https://media.discordapp.net/attachments/1481400882464555242/1550636850660515851/antiblocked-logo.png?ex=6aaf0e9a&is=6aadbd1a&hm=fe86506fbddbaad2894cb32f2a5bf1a51f4f9437324fcb8db06d277052d03bd3&=&format=webp&quality=lossless&width=1520&height=1520">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Sora:wght@500;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css?v=20260916d">
+  <link rel="stylesheet" href="./dashboard.css?v=20261203a">
 </head>
 <body>
   <div id="auth-view" class="auth-shell">
@@ -61,126 +62,425 @@
     </section>
   </div>
 
-  <div id="welcome-overlay" class="welcome-overlay hidden">
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="i-screens" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol>
+    <symbol id="i-students" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14.6c2.3.3 3.9 1.9 4.5 4.4"/></symbol>
+    <symbol id="i-tabs" viewBox="0 0 24 24"><path d="M3 8h18v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8z"/><path d="M3 8V6a2 2 0 0 1 2-2h4l2 4"/><path d="M11 8l2-4h6a2 2 0 0 1 2 2v2"/></symbol>
+    <symbol id="i-control" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M7 12h4M9 10v4"/><circle cx="16" cy="11" r="1"/><circle cx="18" cy="13" r="1"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6l8-3z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16"/><path d="M16 9h2a2 2 0 0 1 2 2v10"/><path d="M8 7h4M8 11h4M8 15h4M3 21h18"/></symbol>
+    <symbol id="i-logs" viewBox="0 0 24 24"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.8-1.2"/></symbol>
+    <symbol id="i-message" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14.8-4L3 9"/><path d="M3 4v5h5"/><path d="M4 13a8 8 0 0 0 14.8 4L21 15"/><path d="M21 20v-5h-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></symbol>
+    <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 16l.7 2.3L22 19l-2.3.7L19 22l-.7-2.3L16 19l2.3-.7z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5M21 12H9"/></symbol>
+    <symbol id="i-test" viewBox="0 0 24 24"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  </svg>
+
+  <div id="welcome-overlay" class="welcome-overlay hidden" role="status" aria-live="polite">
+    <div class="welcome-aurora">
+      <span class="aurora-blob a"></span><span class="aurora-blob b"></span><span class="aurora-blob c"></span>
+    </div>
     <div class="welcome-grid"></div>
-    <div class="welcome-glow welcome-glow-a"></div>
-    <div class="welcome-glow welcome-glow-b"></div>
+    <div class="welcome-stars" id="welcome-stars"></div>
     <div class="welcome-panel">
+      <div class="loader-orb" aria-hidden="true">
+        <span class="orb-ring r1"></span>
+        <span class="orb-ring r2"></span>
+        <span class="orb-ring r3"></span>
+        <span class="orb-sat s1"></span>
+        <span class="orb-sat s2"></span>
+        <span class="orb-sat s3"></span>
+        <div class="orb-core">
+          <img src="../extension/antiblocked.png" alt="">
+        </div>
+      </div>
       <p class="welcome-kicker">AntiBlocked</p>
       <h1 id="welcome-title">Welcome</h1>
-      <p id="welcome-subtitle" class="welcome-subtitle">Preparing your classroom...</p>
+      <p id="welcome-subtitle" class="welcome-subtitle">Loading your classrooms<span class="dots"><i>.</i><i>.</i><i>.</i></span></p>
+      <div class="loader-progress"><span id="welcome-progress-bar"></span></div>
+      <div class="loader-percent"><span id="welcome-progress-text">0%</span></div>
+      <ul id="welcome-steps" class="loader-steps">
+        <li data-step="0"><span class="step-dot"></span>Signing you in securely</li>
+        <li data-step="1"><span class="step-dot"></span>Syncing district policies</li>
+        <li data-step="2"><span class="step-dot"></span>Loading your classrooms</li>
+        <li data-step="3"><span class="step-dot"></span>Connecting to student devices</li>
+      </ul>
+      <div class="loader-skeleton" aria-hidden="true">
+        <div class="sk-card"><span class="sk-screen"></span><span class="sk-line"></span><span class="sk-line short"></span></div>
+        <div class="sk-card"><span class="sk-screen"></span><span class="sk-line"></span><span class="sk-line short"></span></div>
+        <div class="sk-card"><span class="sk-screen"></span><span class="sk-line"></span><span class="sk-line short"></span></div>
+      </div>
     </div>
   </div>
 
   <div id="app-view" class="hidden">
     <header class="topbar">
       <div class="brand-block">
-        <h2>AntiBlocked</h2>
-        <p id="topbar-role"></p>
+        <img class="brand-logo" src="../extension/antiblocked.png" alt="">
+        <div>
+          <h2>AntiBlocked</h2>
+          <p id="topbar-role"></p>
+        </div>
+      </div>
+      <div class="topbar-center">
+        <span class="live-dot"></span>
+        <span id="topbar-clock" class="topbar-clock"></span>
       </div>
       <div class="topbar-right">
+        <span id="user-avatar" class="user-avatar">A</span>
         <span id="user-pill"></span>
-        <button id="logout-btn" class="btn">Log out</button>
+        <button id="logout-btn" class="btn ghost"><svg class="ico"><use href="#i-logout"/></svg><span>Log out</span></button>
       </div>
     </header>
 
     <section id="class-picker-page" class="class-picker-page hidden">
       <div class="class-picker-shell">
-        <div class="row-between">
+        <div class="class-picker-hero">
           <div>
-            <p class="eyebrow">Classrooms</p>
-            <h3>Select a Class</h3>
+            <p class="eyebrow">Your classrooms</p>
+            <h3>Pick a class to start a session</h3>
+            <p class="form-help">Open one class, or tick several and view them together.</p>
           </div>
-          <button id="close-class-picker-btn" class="btn">Back to dashboard</button>
-        </div>
-        <div class="class-picker-actions">
-          <button id="view-all-classes-btn" class="btn primary">View All Classrooms</button>
+          <div class="class-picker-actions">
+            <button id="view-all-classes-btn" class="btn"><svg class="ico"><use href="#i-grid"/></svg>View selected together</button>
+            <button id="close-class-picker-btn" class="btn ghost">Back to dashboard</button>
+          </div>
         </div>
         <div id="class-picker-list" class="class-picker-grid"></div>
-        <button id="new-class-btn" class="class-plus-btn" aria-label="Create new class">+</button>
+        <button id="new-class-btn" class="class-plus-btn" aria-label="Create new class"><svg class="ico"><use href="#i-plus"/></svg><span>New class</span></button>
       </div>
     </section>
 
     <main class="layout">
       <aside class="sidebar">
-        <p class="sidebar-title">Navigation</p>
-        <button data-tab="screens" class="tab-btn active">Screens</button>
-        <button data-tab="students" class="tab-btn">Students</button>
-        <button data-tab="settings" class="tab-btn">Settings</button>
-        <button data-tab="admin" class="tab-btn hidden" id="admin-tab-btn">Admin</button>
-        <button data-tab="logs" class="tab-btn hidden" id="logs-tab-btn">Logs</button>
+        <div id="teacher-nav">
+          <p class="sidebar-title">Classroom</p>
+          <button data-tab="screens" class="tab-btn active"><svg class="ico"><use href="#i-screens"/></svg><span>Screens</span><span id="nav-online-badge" class="nav-badge"></span></button>
+          <button data-tab="students" class="tab-btn"><svg class="ico"><use href="#i-students"/></svg><span>Students</span></button>
+          <button data-tab="tabs" class="tab-btn teacher-only"><svg class="ico"><use href="#i-tabs"/></svg><span>Tab Management</span><span id="nav-tabs-badge" class="nav-badge muted"></span></button>
+          <p class="sidebar-title">Controls</p>
+          <button data-tab="control" class="tab-btn teacher-only"><svg class="ico"><use href="#i-control"/></svg><span>Device Control</span></button>
+          <button data-tab="blocking" class="tab-btn teacher-only"><svg class="ico"><use href="#i-shield"/></svg><span>Advanced Blocking</span><span id="nav-only-allowed-badge" class="nav-badge accent hidden">Allowlist</span></button>
+          <p class="sidebar-title">Activity</p>
+          <button data-tab="history" class="tab-btn teacher-only"><svg class="ico"><use href="#i-history"/></svg><span>History</span></button>
+          <p class="sidebar-title">Setup</p>
+          <button data-tab="settings" class="tab-btn"><svg class="ico"><use href="#i-settings"/></svg><span>Class Settings</span></button>
+        </div>
+        <button data-tab="admin" class="tab-btn hidden" id="admin-tab-btn"><svg class="ico"><use href="#i-building"/></svg><span>District Admin</span></button>
+        <button data-tab="logs" class="tab-btn hidden" id="logs-tab-btn"><svg class="ico"><use href="#i-logs"/></svg><span>Logs</span></button>
         <div id="admin-sidebar-links" class="hidden">
-          <p class="sidebar-title">District Admin</p>
-          <button class="admin-nav-btn" type="button" data-admin-section="district-dashboard-panel">Dashboard</button>
-          <button class="admin-nav-btn" type="button" data-admin-section="district-people-panel">Users</button>
+          <p class="sidebar-title">District sections</p>
+          <button class="admin-nav-btn" type="button" data-admin-section="district-dashboard-panel">Overview</button>
+          <button class="admin-nav-btn" type="button" data-admin-section="district-people-panel">Teachers &amp; admins</button>
           <button class="admin-nav-btn" type="button" data-admin-section="district-students-panel">Students</button>
           <button class="admin-nav-btn" type="button" data-admin-section="district-classrooms-panel">Classrooms</button>
-          <button class="admin-nav-btn" type="button" data-admin-section="district-settings-panel">Product Settings</button>
-          <button class="admin-nav-btn" type="button" data-tab="logs">Logs</button>
-          <button class="admin-nav-btn" type="button" data-tab="logs">Diagnostics</button>
+          <button class="admin-nav-btn" type="button" data-admin-section="district-settings-panel">Policies</button>
+          <button class="admin-nav-btn" type="button" data-tab="logs">Logs &amp; diagnostics</button>
+        </div>
+        <div class="sidebar-soon">
+          <span class="soon-tag">Coming soon</span>
+          <strong>Live Screen app</strong>
+          <p>Watch a student's entire screen in real time, not just the browser.</p>
         </div>
       </aside>
 
       <section class="content">
         <div id="status-banner" class="banner"></div>
 
-        <section id="pending-view" class="card hidden">
-          <h3>Account Pending Approval</h3>
-          <p>Your account is waiting for the super admin to assign a district and approve access.</p>
+        <section id="pending-view" class="card hidden empty-hero">
+          <div class="empty-ico"><svg class="ico"><use href="#i-shield"/></svg></div>
+          <h3>Account pending approval</h3>
+          <p>Your account is waiting for a district administrator to assign you and approve access. This page updates on its own.</p>
         </section>
 
+        <!-- SCREENS -->
         <section id="screens-tab" class="tab active">
-          <div class="card teacher-session-card">
-            <div class="teacher-session-top row-between">
-              <div>
-                <h3>Classroom Session</h3>
-                <p id="class-view-label" class="form-help">Select a classroom to continue.</p>
-              </div>
-              <button class="btn teacher-end-session-btn" type="button">End Session</button>
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Live session</p>
+              <h1 id="class-view-label">Select a classroom to continue.</h1>
             </div>
-
-            <div class="teacher-view-tabs" role="tablist" aria-label="Teacher views">
-              <button class="teacher-view-tab active" type="button">Screens</button>
-              <button class="teacher-view-tab" type="button">Timeline</button>
-              <button class="teacher-view-tab" type="button">Snapshots</button>
-              <button class="teacher-view-tab" type="button">Reports</button>
-            </div>
-
-            <div class="teacher-tools-row row-between">
+            <div class="page-head-actions">
               <div class="class-code-wrap">
                 <span class="class-code-label">District code</span>
                 <span id="class-code-display" class="class-code-pill">--------</span>
-                <button id="copy-class-code-btn" class="btn">Copy</button>
+                <button id="copy-class-code-btn" class="btn icon" title="Copy code"><svg class="ico"><use href="#i-copy"/></svg></button>
               </div>
+              <button id="choose-classroom-btn" class="btn"><svg class="ico"><use href="#i-grid"/></svg>Switch class</button>
+            </div>
+          </div>
 
-              <div class="picker-toolbar">
-                <button id="open-test-mode-btn" class="btn">Test Mode</button>
-                <button id="choose-classroom-btn" class="btn">Choose classroom</button>
-                <button id="refresh-screens-btn" class="btn">Refresh</button>
-              </div>
+          <div id="session-stats" class="stat-strip">
+            <div class="stat-card"><span class="stat-label">Online</span><strong id="stat-online">0</strong><span class="stat-sub" id="stat-online-sub">of 0 students</span></div>
+            <div class="stat-card"><span class="stat-label">Open tabs</span><strong id="stat-tabs">0</strong><span class="stat-sub">across the class</span></div>
+            <div class="stat-card"><span class="stat-label">Locked</span><strong id="stat-locked">0</strong><span class="stat-sub">devices locked</span></div>
+            <div class="stat-card"><span class="stat-label">Mode</span><strong id="stat-mode">Standard</strong><span class="stat-sub" id="stat-mode-sub">normal blocking</span></div>
+          </div>
+
+          <div class="toolbar">
+            <div class="seg" id="screens-filter">
+              <button class="seg-btn active" data-filter="all">All</button>
+              <button class="seg-btn" data-filter="online">Online</button>
+              <button class="seg-btn" data-filter="offline">Offline</button>
+              <button class="seg-btn" data-filter="locked">Locked</button>
+            </div>
+            <label class="search-field"><svg class="ico"><use href="#i-search"/></svg><input id="screens-search" type="text" placeholder="Search students or sites"></label>
+            <div class="toolbar-actions">
+              <button id="quick-lock-all-btn" class="btn"><svg class="ico"><use href="#i-lock"/></svg>Lock all</button>
+              <button id="quick-unlock-all-btn" class="btn"><svg class="ico"><use href="#i-unlock"/></svg>Unlock all</button>
+              <button id="quick-message-btn" class="btn"><svg class="ico"><use href="#i-message"/></svg>Message</button>
+              <button id="open-test-mode-btn" class="btn"><svg class="ico"><use href="#i-test"/></svg>Test Mode</button>
+              <button id="refresh-screens-btn" class="btn icon" title="Refresh"><svg class="ico"><use href="#i-refresh"/></svg></button>
             </div>
           </div>
           <div id="screens-grid" class="screens-grid"></div>
         </section>
 
+        <!-- STUDENTS -->
         <section id="students-tab" class="tab">
-          <div class="card">
-            <div class="row-between">
-              <h3>Students</h3>
-              <button id="open-add-students-btn" class="class-plus-btn small" aria-label="Add students">+</button>
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Roster</p>
+              <h1>Student Management</h1>
+            </div>
+            <div class="page-head-actions">
+              <label class="search-field"><svg class="ico"><use href="#i-search"/></svg><input id="students-search" type="text" placeholder="Search name or email"></label>
+              <button id="open-add-students-btn" class="btn primary" aria-label="Add students"><svg class="ico"><use href="#i-plus"/></svg>Add students</button>
+            </div>
+          </div>
+          <div class="card table-card">
+            <div class="table-head students-cols">
+              <span>Student</span><span>Status</span><span>Current site</span><span>Tabs</span><span class="right">Actions</span>
             </div>
             <div id="students-list"></div>
           </div>
         </section>
 
-        <section id="settings-tab" class="tab">
+        <!-- TAB MANAGEMENT -->
+        <section id="tabs-tab" class="tab">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Browsers</p>
+              <h1>Tab Management</h1>
+              <p class="form-help">Every open tab across your class. Focus, close, or block a site in one click.</p>
+            </div>
+            <div class="page-head-actions">
+              <label class="search-field"><svg class="ico"><use href="#i-search"/></svg><input id="tab-mgmt-search" type="text" placeholder="Filter by site or title"></label>
+            </div>
+          </div>
           <div class="card">
-            <h3>Settings</h3>
-            <div class="settings-group collapsed">
-              <button class="settings-toggle" type="button" data-settings-toggle="general">
-                <span>General</span>
-                <span class="settings-chevron">▾</span>
-              </button>
+            <div class="card-head"><h3>Most open right now</h3><span class="form-help">Click a site to block it for the class</span></div>
+            <div id="tab-mgmt-domains" class="chip-cloud"></div>
+          </div>
+          <div id="tab-mgmt-list" class="tab-mgmt-list"></div>
+        </section>
+
+        <!-- DEVICE CONTROL -->
+        <section id="control-tab" class="tab">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Remote actions</p>
+              <h1>Device Control</h1>
+              <p class="form-help">Pick students on the left, then run an action. Actions reach their Chromebook within a few seconds.</p>
+            </div>
+          </div>
+          <div class="control-layout">
+            <div class="card control-targets">
+              <div class="card-head">
+                <h3>Students</h3>
+                <div class="seg small">
+                  <button id="control-select-all" class="seg-btn">All</button>
+                  <button id="control-select-online" class="seg-btn">Online</button>
+                  <button id="control-select-none" class="seg-btn">None</button>
+                </div>
+              </div>
+              <p id="control-selected-count" class="form-help">0 selected</p>
+              <div id="control-student-list" class="control-student-list"></div>
+            </div>
+            <div class="control-actions">
+              <div class="action-card">
+                <div class="action-ico violet"><svg class="ico"><use href="#i-lock"/></svg></div>
+                <div class="action-body"><h4>Lock screens</h4><p>Send devices to the lock page until you unlock them.</p></div>
+                <div class="action-btns"><button class="btn danger" data-control-action="LOCK_URL">Lock</button><button class="btn" data-control-action="UNLOCK_URL">Unlock</button></div>
+              </div>
+              <div class="action-card">
+                <div class="action-ico cyan"><svg class="ico"><use href="#i-link"/></svg></div>
+                <div class="action-body"><h4>Open a website</h4><p>Push a link to every selected student.</p>
+                  <input id="control-open-url" type="url" placeholder="https://docs.google.com/...">
+                </div>
+                <div class="action-btns"><button class="btn primary" data-control-action="OPEN_URL">Open</button></div>
+              </div>
+              <div class="action-card">
+                <div class="action-ico pink"><svg class="ico"><use href="#i-message"/></svg></div>
+                <div class="action-body"><h4>Send a message</h4><p>Pops up on top of what they're doing.</p>
+                  <textarea id="control-message" rows="2" maxlength="500" placeholder="Eyes up front, please!"></textarea>
+                </div>
+                <div class="action-btns"><button class="btn primary" data-control-action="SEND_MESSAGE">Send</button></div>
+              </div>
+              <div class="action-card">
+                <div class="action-ico amber"><svg class="ico"><use href="#i-x"/></svg></div>
+                <div class="action-body"><h4>Close all tabs</h4><p>Clears every tab and opens a fresh Google page.</p></div>
+                <div class="action-btns"><button class="btn danger" data-control-action="CLOSE_ALL_TABS">Close all</button></div>
+              </div>
+              <div class="action-card">
+                <div class="action-ico green"><svg class="ico"><use href="#i-refresh"/></svg></div>
+                <div class="action-body"><h4>Refresh current tab</h4><p>Reloads whatever page each student is on.</p></div>
+                <div class="action-btns"><button class="btn" data-control-action="REFRESH_TAB">Refresh</button></div>
+              </div>
+              <div class="action-card soon">
+                <div class="action-ico"><svg class="ico"><use href="#i-eye"/></svg></div>
+                <div class="action-body"><h4>Full screen viewer <span class="soon-tag">Coming soon</span></h4><p>A companion app to view a student's entire screen, outside the browser too.</p></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ADVANCED BLOCKING -->
+        <section id="blocking-tab" class="tab">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Policies</p>
+              <h1>Advanced Blocking</h1>
+              <p class="form-help">Rules apply to every student in this class. District rules always apply on top.</p>
+            </div>
+            <div class="page-head-actions">
+              <button id="save-blocking-btn" class="btn primary">Save blocking rules</button>
+            </div>
+          </div>
+
+          <div class="card feature-card" id="only-allowed-card">
+            <div class="feature-head">
+              <div class="action-ico violet"><svg class="ico"><use href="#i-shield"/></svg></div>
+              <div>
+                <h3>Only Allowed Sites</h3>
+                <p class="form-help">When on, students can only open the sites you list here. All Google services stay available (Docs, Drive, Classroom, Gmail, Search, Meet, Forms…), except Gemini and Google's other AI tools.</p>
+              </div>
+              <label class="switch"><input id="only-allowed-toggle" type="checkbox"><span class="slider"></span></label>
+            </div>
+            <div class="feature-body">
+              <label for="only-allowed-sites">Sites students may visit (one per line)</label>
+              <textarea id="only-allowed-sites" rows="5" placeholder="khanacademy.org&#10;quizlet.com&#10;desmos.com"></textarea>
+              <div class="chip-row">
+                <span class="chip ok">Google Search</span><span class="chip ok">Docs / Sheets / Slides</span><span class="chip ok">Drive</span><span class="chip ok">Classroom</span><span class="chip ok">Gmail</span><span class="chip ok">Meet</span><span class="chip ok">Forms</span>
+                <span class="chip bad">Gemini</span><span class="chip bad">AI Mode</span><span class="chip bad">NotebookLM</span><span class="chip bad">AI Studio</span><span class="chip bad">Google Lens</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="blocking-grid">
+            <div class="card feature-card">
+              <div class="feature-head">
+                <div class="action-ico pink"><svg class="ico"><use href="#i-sparkle"/></svg></div>
+                <div>
+                  <h3>Block Google AI Overview</h3>
+                  <p class="form-help">Hides the AI summary at the top of Google search results.</p>
+                </div>
+                <label class="switch"><input id="block-ai-overview-toggle" type="checkbox" checked><span class="slider"></span></label>
+              </div>
+            </div>
+            <div class="card feature-card">
+              <div class="feature-head">
+                <div class="action-ico cyan"><svg class="ico"><use href="#i-search"/></svg></div>
+                <div>
+                  <h3>Force SafeSearch</h3>
+                  <p class="form-help">Filters explicit results from Google searches.</p>
+                </div>
+                <label class="switch"><input id="enforce-safesearch-toggle" type="checkbox"><span class="slider"></span></label>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Blocked categories</h3><span class="form-help">Tap to toggle</span></div>
+            <div id="category-chips" class="category-chips"></div>
+            <select id="blocked-categories" class="category-dropdown visually-hidden" multiple size="10" tabindex="-1" aria-hidden="true">
+              <option value="social">Social Media</option>
+              <option value="games">Games</option>
+              <option value="adult">Adult Content</option>
+              <option value="streaming">Streaming Video</option>
+              <option value="shopping">Shopping</option>
+              <option value="chat">Chat &amp; Messaging</option>
+              <option value="news">News</option>
+              <option value="sports">Sports</option>
+              <option value="music">Music</option>
+              <option value="ai-tools">AI Tools</option>
+              <option value="vpn-proxy">VPN/Proxy</option>
+              <option value="gambling">Gambling</option>
+            </select>
+          </div>
+
+          <div class="blocking-grid">
+            <div class="card">
+              <div class="card-head"><h3>Blocked sites</h3></div>
+              <textarea id="blocked-domains" rows="5" placeholder="example.com, youtube.com"></textarea>
+              <p class="form-help">Comma or line separated. Subdomains are blocked too.</p>
+            </div>
+            <div class="card">
+              <div class="card-head"><h3>Blocked keywords</h3></div>
+              <textarea id="blocked-keywords" rows="5" placeholder="unblocked games&#10;proxy&#10;vpn"></textarea>
+              <p class="form-help">Any page whose address, search, or title contains a keyword is blocked.</p>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head"><h3>Always unblocked links</h3></div>
+            <textarea id="always-allowed-links" rows="4" placeholder="instructure.com&#10;ixl.com&#10;login.microsoftonline.com"></textarea>
+            <p class="form-help">These links (and their subdomains) are never blocked.</p>
+          </div>
+        </section>
+
+        <!-- HISTORY -->
+        <section id="history-tab" class="tab">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Activity</p>
+              <h1>History</h1>
+              <p class="form-help">Recent browsing, including history students deleted.</p>
+            </div>
+          </div>
+          <div class="stat-strip three">
+            <div class="stat-card"><span class="stat-label">Visits</span><strong id="history-stat-visits">0</strong><span class="stat-sub">recent events</span></div>
+            <div class="stat-card danger"><span class="stat-label">Deleted</span><strong id="history-stat-deleted">0</strong><span class="stat-sub">removed by students</span></div>
+            <div class="stat-card"><span class="stat-label">Sites</span><strong id="history-stat-domains">0</strong><span class="stat-sub">unique domains</span></div>
+          </div>
+          <div class="toolbar">
+            <div class="seg" id="history-event-filter">
+              <button class="seg-btn active" data-filter="all">All</button>
+              <button class="seg-btn" data-filter="visited">Recent</button>
+              <button class="seg-btn" data-filter="deleted">Deleted</button>
+            </div>
+            <select id="history-student-filter"><option value="">All students</option></select>
+            <label class="search-field"><svg class="ico"><use href="#i-search"/></svg><input id="history-search" type="text" placeholder="Search site or title"></label>
+          </div>
+          <div id="history-list" class="history-list"></div>
+        </section>
+
+        <!-- SETTINGS -->
+        <section id="settings-tab" class="tab">
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Setup</p>
+              <h1>Class Settings</h1>
+            </div>
+            <div class="page-head-actions">
+              <button id="save-settings-btn" class="btn primary">Save settings</button>
+            </div>
+          </div>
+          <div class="card settings-card">
+            <div class="settings-group">
               <div id="settings-general-panel" class="settings-panel">
                 <label>Classroom name</label>
                 <input id="settings-class-name" type="text" placeholder="Algebra 1 - Period 2">
@@ -196,54 +496,27 @@
 
                 <div class="district-toggle-row">
                   <label for="teacher-watch-visibility-toggle" class="district-toggle-label">Show students when teacher is watching screens</label>
-                  <input id="teacher-watch-visibility-toggle" type="checkbox" class="district-toggle-input">
+                  <label class="switch"><input id="teacher-watch-visibility-toggle" type="checkbox" class="district-toggle-input"><span class="slider"></span></label>
                 </div>
               </div>
             </div>
-
-            <div class="settings-group collapsed">
-              <button class="settings-toggle" type="button" data-settings-toggle="blocking">
-                <span>Blocking</span>
-                <span class="settings-chevron">▾</span>
-              </button>
-              <div id="settings-blocking-panel" class="settings-panel">
-                <label>Blocked domains (comma-separated)</label>
-                <textarea id="blocked-domains" rows="3" placeholder="example.com, youtube.com"></textarea>
-
-                <label>Always unblocked links (one per line or comma-separated)</label>
-                <textarea id="always-allowed-links" rows="4" placeholder="instructure.com&#10;ixl.com&#10;login.microsoftonline.com"></textarea>
-                <p class="form-help">These links (and their subdomains/sublinks) stay unblocked.</p>
-
-                <label>Blocked categories</label>
-                <select id="blocked-categories" class="category-dropdown" multiple size="10">
-                  <option value="social">Social Media</option>
-                  <option value="games">Games</option>
-                  <option value="adult">Adult Content</option>
-                  <option value="streaming">Streaming Video</option>
-                  <option value="shopping">Shopping</option>
-                  <option value="chat">Chat & Messaging</option>
-                  <option value="news">News</option>
-                  <option value="sports">Sports</option>
-                  <option value="music">Music</option>
-                  <option value="ai-tools">AI Tools</option>
-                  <option value="vpn-proxy">VPN/Proxy</option>
-                  <option value="gambling">Gambling</option>
-                </select>
-                <p class="form-help">Hold Cmd/Ctrl to select multiple categories.</p>
-              </div>
-            </div>
-
-            <button id="save-settings-btn" class="btn primary">Save settings</button>
+            <p class="form-help">Blocking rules moved to <a href="#" data-goto-tab="blocking">Advanced Blocking</a>.</p>
           </div>
         </section>
-
+        <!-- DISTRICT ADMIN -->
         <section id="admin-tab" class="tab">
           <div class="district-admin-shell">
             <div class="district-admin-main">
-              <div class="district-admin-page-header">
-                <p id="super-admin-kicker" class="super-admin-kicker hidden">AntiBlocked Owner Console</p>
-                <h2 id="admin-panel-title">District Administrator Panel</h2>
-                <p id="admin-panel-description">Manage users, approvals, and district-wide access policies across your AntiBlocked organization.</p>
+              <div class="page-head">
+                <div>
+                  <p id="super-admin-kicker" class="eyebrow super-admin-kicker hidden">AntiBlocked Owner Console</p>
+                  <p class="eyebrow">District administration</p>
+                  <h1 id="admin-panel-title">District Administrator Panel</h1>
+                  <p id="admin-panel-description" class="form-help">Manage users, approvals, and district-wide access policies across your AntiBlocked organization.</p>
+                </div>
+                <div class="page-head-actions">
+                  <button id="open-create-district-btn" class="btn primary"><svg class="ico"><use href="#i-plus"/></svg>Add district</button>
+                </div>
               </div>
 
               <section id="super-admin-console" class="super-admin-console hidden">
@@ -258,93 +531,14 @@
                 <div id="super-admin-console-stats" class="super-admin-console-stats"></div>
               </section>
 
-              <div class="district-admin-toolbar">
-                <div class="district-admin-toolbar-left">
-                  <button id="open-create-district-btn" class="btn primary">+ Add District</button>
-                  <button class="btn" type="button">Manage Roles</button>
-                  <button class="btn" type="button">⋮</button>
-                </div>
-                <div class="district-admin-toolbar-right">
-                  <select aria-label="Search mode">
-                    <option>Name/Email</option>
-                  </select>
-                  <input type="text" placeholder="user@example.com" aria-label="Search users">
-                  <button class="btn" type="button">🔍</button>
-                </div>
+              <div class="stat-strip">
+                <div class="stat-card"><span class="stat-label">Districts</span><strong id="admin-district-count">0</strong><span class="stat-sub">active</span></div>
+                <div class="stat-card warn"><span class="stat-label">Pending</span><strong id="admin-pending-count">0</strong><span class="stat-sub">teacher approvals</span></div>
+                <div class="stat-card"><span class="stat-label">Teachers</span><strong id="admin-teacher-count">0</strong><span class="stat-sub">approved</span></div>
+                <div class="stat-card"><span class="stat-label">Classrooms</span><strong id="admin-classroom-count">0</strong><span class="stat-sub">in scope</span></div>
               </div>
 
-              <div class="district-admin-state-tabs" role="tablist" aria-label="Admin state tabs">
-                <button class="district-admin-state-tab active" type="button">Active (<span id="admin-district-count">0</span>)</button>
-                <button class="district-admin-state-tab" type="button">Pending (<span id="admin-pending-count">0</span>)</button>
-                <button class="district-admin-state-tab" type="button">Teachers (<span id="admin-teacher-count">0</span>)</button>
-                <button class="district-admin-state-tab" type="button">Classrooms (<span id="admin-classroom-count">0</span>)</button>
-              </div>
-
-              <div class="district-admin-meta-row">
-                <button type="button" class="btn">⚙ Columns (0 hidden)</button>
-                <div class="district-admin-pagination">50 / page ▾</div>
-              </div>
-
-              <div class="district-insights-tabs" role="tablist" aria-label="District insights tabs">
-                <button id="district-dashboard-tab-btn" class="district-insights-tab active" type="button">Dashboard</button>
-                <button id="district-screentime-tab-btn" class="district-insights-tab" type="button">Screen Time</button>
-              </div>
-
-              <section id="district-dashboard-panel" class="district-insights-panel">
-                <div class="district-insights-grid">
-                  <article class="card district-insights-card">
-                    <div class="admin-panel-head">
-                      <h3>Student Activity Overview</h3>
-                    </div>
-                    <div id="district-activity-summary" class="district-summary-grid"></div>
-                  </article>
-
-                  <article class="card district-insights-card">
-                    <div class="admin-panel-head">
-                      <h3>Most Used Websites</h3>
-                    </div>
-                    <div id="district-top-sites-list" class="district-bars-list"></div>
-                  </article>
-
-                  <article class="card district-insights-card district-insights-card-wide">
-                    <div class="admin-panel-head">
-                      <h3>Top Active Students</h3>
-                    </div>
-                    <div id="district-top-students-list" class="district-bars-list"></div>
-                  </article>
-                </div>
-              </section>
-
-              <section id="district-screentime-panel" class="district-insights-panel hidden">
-                <div class="district-insights-grid">
-                  <article class="card district-insights-card district-insights-card-wide">
-                    <div class="admin-panel-head">
-                      <h3>District Screen Time</h3>
-                    </div>
-                    <div id="district-screentime-summary" class="district-summary-grid"></div>
-                    <div id="district-screentime-chart" class="district-bars-list"></div>
-                  </article>
-
-                  <article class="card district-insights-card district-insights-card-wide">
-                    <div class="admin-panel-head">
-                      <h3>Students</h3>
-                    </div>
-                    <input id="district-screentime-search" type="text" placeholder="Search student by name or email">
-                    <div id="district-students-list" class="district-students-list"></div>
-                  </article>
-
-                  <article id="district-student-detail" class="card district-insights-card district-insights-card-wide hidden">
-                    <div class="admin-panel-head">
-                      <h3 id="district-student-detail-title">Student Screen Time</h3>
-                    </div>
-                    <div id="district-student-detail-summary" class="district-summary-grid"></div>
-                    <div id="district-student-screentime-chart" class="district-bars-list"></div>
-                    <div id="district-student-website-times" class="district-website-times"></div>
-                  </article>
-                </div>
-              </section>
-
-              <p id="district-scope" class="form-help"></p>
+              <p id="district-scope" class="form-help scope-line"></p>
 
               <div id="district-code-bar" class="managed-bar hidden">
                 <span id="district-code-label">District join code</span>
@@ -357,32 +551,74 @@
                 <button id="close-managed-classroom-btn" class="btn">Close classroom</button>
               </div>
 
+              <h2 class="section-title">Insights</h2>
+              <div class="seg district-insights-tabs" role="tablist" aria-label="District insights tabs">
+                <button id="district-dashboard-tab-btn" class="seg-btn district-insights-tab active" type="button">Activity</button>
+                <button id="district-screentime-tab-btn" class="seg-btn district-insights-tab" type="button">Screen Time</button>
+              </div>
+
+              <section id="district-dashboard-panel" class="district-insights-panel">
+                <div class="district-insights-grid">
+                  <article class="card district-insights-card">
+                    <div class="admin-panel-head"><h3>Student activity overview</h3></div>
+                    <div id="district-activity-summary" class="district-summary-grid"></div>
+                  </article>
+                  <article class="card district-insights-card">
+                    <div class="admin-panel-head"><h3>Most used websites</h3></div>
+                    <div id="district-top-sites-list" class="district-bars-list"></div>
+                  </article>
+                  <article class="card district-insights-card district-insights-card-wide">
+                    <div class="admin-panel-head"><h3>Top active students</h3></div>
+                    <div id="district-top-students-list" class="district-bars-list"></div>
+                  </article>
+                </div>
+              </section>
+
+              <section id="district-screentime-panel" class="district-insights-panel hidden">
+                <div class="district-insights-grid">
+                  <article class="card district-insights-card district-insights-card-wide">
+                    <div class="admin-panel-head"><h3>District screen time</h3></div>
+                    <div id="district-screentime-summary" class="district-summary-grid"></div>
+                    <div id="district-screentime-chart" class="district-bars-list"></div>
+                  </article>
+                  <article class="card district-insights-card district-insights-card-wide">
+                    <div class="admin-panel-head"><h3>Students</h3></div>
+                    <input id="district-screentime-search" type="text" placeholder="Search student by name or email">
+                    <div id="district-students-list" class="district-students-list"></div>
+                  </article>
+                  <article id="district-student-detail" class="card district-insights-card district-insights-card-wide hidden">
+                    <div class="admin-panel-head"><h3 id="district-student-detail-title">Student Screen Time</h3></div>
+                    <div id="district-student-detail-summary" class="district-summary-grid"></div>
+                    <div id="district-student-screentime-chart" class="district-bars-list"></div>
+                    <div id="district-student-website-times" class="district-website-times"></div>
+                  </article>
+                </div>
+              </section>
+
+              <h2 class="section-title">Organization</h2>
               <div class="district-admin-content-grid">
                 <section id="district-requests-panel" class="card district-admin-table-card district-admin-table-wide hidden">
                   <div class="admin-panel-head">
-                    <h3>District Requests</h3>
+                    <h3>District requests</h3>
                     <p class="form-help">Review districts created through subscriptions before enabling them.</p>
                   </div>
                   <div id="district-requests-list" class="admin-list district-admin-table-list"></div>
                 </section>
 
                 <section class="card district-admin-table-card">
-                  <div class="admin-panel-head">
-                    <h3>Districts</h3>
-                  </div>
+                  <div class="admin-panel-head"><h3>Districts</h3></div>
                   <div id="district-list" class="admin-list district-admin-table-list"></div>
                 </section>
 
                 <section class="card district-admin-table-card">
-                  <div class="admin-panel-head">
-                    <h3>Pending Teacher Approvals</h3>
-                  </div>
+                  <div class="admin-panel-head"><h3>Pending teacher approvals</h3></div>
                   <div id="pending-teachers" class="admin-list district-admin-table-list"></div>
                 </section>
 
-                <section id="district-people-panel" class="card district-admin-table-card">
+                <section id="district-people-panel" class="card district-admin-table-card district-admin-table-wide">
                   <div class="admin-panel-head">
-                    <h3>Teachers and Administrators</h3>
+                    <h3>Teachers and administrators</h3>
+                    <p class="form-help">Invite people by link. They join this district when they sign in.</p>
                   </div>
                   <div class="invite-controls">
                     <select id="district-invite-role">
@@ -394,86 +630,101 @@
                   </div>
                   <div id="district-invite-links" class="admin-list district-admin-table-list"></div>
                 </section>
+              </div>
 
+              <h2 class="section-title">Classrooms &amp; students</h2>
+              <div class="district-admin-content-grid">
                 <section id="district-classrooms-panel" class="card district-admin-table-card district-admin-table-wide">
-                  <div class="admin-panel-head">
-                    <h3>District Classrooms</h3>
-                  </div>
+                  <div class="admin-panel-head"><h3>District classrooms</h3></div>
                   <div id="district-classrooms" class="admin-list district-admin-table-list"></div>
                 </section>
 
                 <section id="district-students-panel" class="card district-admin-table-card district-admin-table-wide">
                   <div class="admin-panel-head">
                     <h3>Students</h3>
-                    <p class="form-help">Manage students waiting for a classroom or currently enrolled in this district.</p>
+                    <p class="form-help">Students waiting for a classroom or enrolled in this district.</p>
                   </div>
                   <input id="district-roster-search" type="text" placeholder="Search student by name or email">
                   <div id="district-roster-list" class="admin-list district-admin-table-list"></div>
                 </section>
-
-                <section id="district-settings-panel" class="card district-admin-settings-card district-admin-table-wide">
-                  <div class="admin-panel-head">
-                    <h3>District Settings · Global Blocking</h3>
-                    <p class="form-help">These settings apply across the selected district.</p>
-                  </div>
-
-                  <label>Blocked domains (comma-separated)</label>
-                  <textarea id="district-blocked-domains" rows="3" placeholder="example.com, youtube.com"></textarea>
-
-                  <label>Blocked categories</label>
-                  <select id="district-blocked-categories" class="category-dropdown" multiple size="10">
-                    <option value="social">Social Media</option>
-                    <option value="games">Games</option>
-                    <option value="adult">Adult Content</option>
-                    <option value="streaming">Streaming Video</option>
-                    <option value="shopping">Shopping</option>
-                    <option value="chat">Chat &amp; Messaging</option>
-                    <option value="news">News</option>
-                    <option value="sports">Sports</option>
-                    <option value="music">Music</option>
-                    <option value="ai-tools">AI Tools</option>
-                    <option value="vpn-proxy">VPN/Proxy</option>
-                    <option value="gambling">Gambling</option>
-                  </select>
-
-                  <div class="district-toggle-row">
-                    <label for="district-allowlist-toggle" class="district-toggle-label">Strict district allowlist mode</label>
-                    <input id="district-allowlist-toggle" type="checkbox" class="district-toggle-input">
-                  </div>
-                  <p class="form-help">When enabled, only approved links + core Google services are allowed. Google search remains allowed, and AI Overview will be blocked.</p>
-
-                  <div class="district-toggle-row">
-                    <label for="district-block-google-login-toggle" class="district-toggle-label">Block Google login methods</label>
-                    <input id="district-block-google-login-toggle" type="checkbox" class="district-toggle-input">
-                  </div>
-                  <p class="form-help">Blocks common “Sign in with Google” login flows for students.</p>
-
-                  <div class="district-toggle-row">
-                    <label for="district-block-microsoft-login-toggle" class="district-toggle-label">Block Microsoft login methods</label>
-                    <input id="district-block-microsoft-login-toggle" type="checkbox" class="district-toggle-input">
-                  </div>
-                  <p class="form-help">Microsoft school/student sign-in stays allowed.</p>
-
-                  <div id="district-allowlist-links-wrap">
-                    <label>Always unblocked links (one per line or comma-separated)</label>
-                    <textarea id="district-allowed-links" rows="5" placeholder="khanacademy.org&#10;schoology.com&#10;docs.google.com"></textarea>
-                  </div>
-
-                  <button id="save-district-settings-btn" class="btn primary">Save district settings</button>
-                </section>
               </div>
+
+              <h2 class="section-title">District-wide policies</h2>
+              <section id="district-settings-panel" class="card district-admin-settings-card">
+                <div class="admin-panel-head">
+                  <h3>Global blocking</h3>
+                  <p class="form-help">These settings apply across the selected district and override classroom rules.</p>
+                </div>
+
+                <div class="policy-grid">
+                  <div>
+                    <label>Blocked domains (comma-separated)</label>
+                    <textarea id="district-blocked-domains" rows="4" placeholder="example.com, youtube.com"></textarea>
+
+                    <div id="district-allowlist-links-wrap">
+                      <label>Always unblocked links (one per line or comma-separated)</label>
+                      <textarea id="district-allowed-links" rows="5" placeholder="khanacademy.org&#10;schoology.com&#10;docs.google.com"></textarea>
+                    </div>
+                  </div>
+                  <div>
+                    <label>Blocked categories</label>
+                    <select id="district-blocked-categories" class="category-dropdown" multiple size="12">
+                      <option value="social">Social Media</option>
+                      <option value="games">Games</option>
+                      <option value="adult">Adult Content</option>
+                      <option value="streaming">Streaming Video</option>
+                      <option value="shopping">Shopping</option>
+                      <option value="chat">Chat &amp; Messaging</option>
+                      <option value="news">News</option>
+                      <option value="sports">Sports</option>
+                      <option value="music">Music</option>
+                      <option value="ai-tools">AI Tools</option>
+                      <option value="vpn-proxy">VPN/Proxy</option>
+                      <option value="gambling">Gambling</option>
+                    </select>
+                    <p class="form-help">Hold Cmd/Ctrl to select several.</p>
+                  </div>
+                </div>
+
+                <div class="toggle-list">
+                  <div class="district-toggle-row">
+                    <div>
+                      <label for="district-allowlist-toggle" class="district-toggle-label">Strict district allowlist mode</label>
+                      <p class="form-help">Only approved links + core Google services. Google search stays allowed; AI Overview and Gemini are blocked.</p>
+                    </div>
+                    <label class="switch"><input id="district-allowlist-toggle" type="checkbox" class="district-toggle-input"><span class="slider"></span></label>
+                  </div>
+                  <div class="district-toggle-row">
+                    <div>
+                      <label for="district-block-google-login-toggle" class="district-toggle-label">Block Google login methods</label>
+                      <p class="form-help">Blocks common “Sign in with Google” flows for students.</p>
+                    </div>
+                    <label class="switch"><input id="district-block-google-login-toggle" type="checkbox" class="district-toggle-input"><span class="slider"></span></label>
+                  </div>
+                  <div class="district-toggle-row">
+                    <div>
+                      <label for="district-block-microsoft-login-toggle" class="district-toggle-label">Block Microsoft login methods</label>
+                      <p class="form-help">Microsoft school/student sign-in stays allowed.</p>
+                    </div>
+                    <label class="switch"><input id="district-block-microsoft-login-toggle" type="checkbox" class="district-toggle-input"><span class="slider"></span></label>
+                  </div>
+                </div>
+
+                <button id="save-district-settings-btn" class="btn primary">Save district settings</button>
+              </section>
             </div>
           </div>
         </section>
 
         <section id="logs-tab" class="tab">
-          <div class="card">
-            <div class="row-between">
-              <div>
-                <h3>District Logs</h3>
-                <p class="form-help">Teacher domain block/unblock actions are recorded here.</p>
-              </div>
+          <div class="page-head">
+            <div>
+              <p class="eyebrow">Audit</p>
+              <h1>District Logs</h1>
+              <p class="form-help">Teacher block/unblock actions are recorded here.</p>
             </div>
+          </div>
+          <div class="card">
             <div id="district-logs-list" class="admin-list"></div>
           </div>
         </section>
@@ -572,9 +823,19 @@
 
   <div id="screen-modal" class="modal hidden">
     <div class="modal-content large">
-      <div class="row-between">
-        <h3 id="screen-modal-title">Student view</h3>
-        <button id="close-screen-modal" class="btn">Close</button>
+      <div class="screen-modal-head">
+        <div>
+          <p class="eyebrow">Student view</p>
+          <h3 id="screen-modal-title">Student view</h3>
+        </div>
+        <div class="screen-modal-controls">
+          <button class="btn" data-modal-action="LOCK_URL" title="Lock device"><svg class="ico"><use href="#i-lock"/></svg>Lock</button>
+          <button class="btn" data-modal-action="UNLOCK_URL" title="Unlock device"><svg class="ico"><use href="#i-unlock"/></svg>Unlock</button>
+          <button class="btn" data-modal-action="SEND_MESSAGE" title="Send a message"><svg class="ico"><use href="#i-message"/></svg>Message</button>
+          <button class="btn" data-modal-action="OPEN_URL" title="Open a website"><svg class="ico"><use href="#i-link"/></svg>Open link</button>
+          <button class="btn" data-modal-action="CLOSE_ALL_TABS" title="Close all tabs"><svg class="ico"><use href="#i-x"/></svg>Close tabs</button>
+          <button id="close-screen-modal" class="btn icon" title="Close"><svg class="ico"><use href="#i-x"/></svg></button>
+        </div>
       </div>
       <div class="screen-modal-body">
         <div class="screen-modal-left">
@@ -587,17 +848,17 @@
               <span>Tabs</span>
               <span id="tabs-count"></span>
             </div>
-              <div class="tabs-actions">
-                <button id="toggle-history-btn" class="btn" type="button">View History</button>
-                <div id="history-controls" class="history-controls hidden">
-                  <select id="history-filter-select" aria-label="Filter history events">
-                    <option value="all">All events</option>
-                    <option value="visited">Visited only</option>
-                    <option value="deleted">Deleted only</option>
-                  </select>
-                  <input id="history-search-input" type="text" placeholder="Search domain or title" aria-label="Search history">
-                </div>
+            <div class="tabs-actions">
+              <button id="toggle-history-btn" class="btn" type="button">View History</button>
+              <div id="history-controls" class="history-controls hidden">
+                <select id="history-filter-select" aria-label="Filter history events">
+                  <option value="all">All events</option>
+                  <option value="visited">Visited only</option>
+                  <option value="deleted">Deleted only</option>
+                </select>
+                <input id="history-search-input" type="text" placeholder="Search domain or title" aria-label="Search history">
               </div>
+            </div>
             <div id="screen-modal-tabs" class="tabs-panel"></div>
           </div>
         </div>
@@ -605,6 +866,20 @@
     </div>
   </div>
 
-  <script type="module" src="./app.js?v=20260920a"></script>
+  <div id="prompt-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3 id="prompt-modal-title">Send</h3>
+      <p id="prompt-modal-help" class="form-help"></p>
+      <textarea id="prompt-modal-input" rows="3"></textarea>
+      <div class="row-between">
+        <button id="prompt-modal-cancel" class="btn">Cancel</button>
+        <button id="prompt-modal-ok" class="btn primary">Send</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
+
+  <script type="module" src="./app.js?v=20261203a"></script>
 </body>
 </html>
