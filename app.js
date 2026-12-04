@@ -4118,7 +4118,7 @@ function syncCategoryChips() {
     chip.type = "button";
     chip.className = `category-chip${option.selected ? " on" : ""}`;
     chip.disabled = disabled;
-    chip.innerHTML = `<span class="cat-emoji">${meta.emoji}</span><span>${esc(meta.label)}</span><span class="cat-state">${option.selected ? "Blocked" : "Allowed"}</span>`;
+    chip.innerHTML = `<span class="cat-check" aria-hidden="true"></span><span>${esc(meta.label)}</span><span class="cat-state">${option.selected ? "Blocked" : "Allowed"}</span>`;
     chip.addEventListener("click", () => {
       option.selected = !option.selected;
       settingsFormDirty = true;

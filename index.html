@@ -4,18 +4,19 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AntiBlocked</title>
-  <link rel="icon" type="image/png" href="https://media.discordapp.net/attachments/1481400882464555242/1550636850660515851/antiblocked-logo.png?ex=6aaf0e9a&is=6aadbd1a&hm=fe86506fbddbaad2894cb32f2a5bf1a51f4f9437324fcb8db06d277052d03bd3&=&format=webp&quality=lossless&width=1520&height=1520">
+  <link rel="icon" type="image/png" href="./assets/favicon.png">
+  <link rel="apple-touch-icon" href="./assets/logo-full.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css?v=20260916d">
-  <link rel="stylesheet" href="./dashboard.css?v=20261203a">
+  <link rel="stylesheet" href="./dashboard.css?v=20261204a">
 </head>
 <body>
   <div id="auth-view" class="auth-shell">
     <header class="auth-topbar">
       <div class="auth-brand">
-        <img class="auth-brand-logo" src="../extension/antiblocked.png" alt="AntiBlocked logo">
+        <img class="auth-brand-logo" src="./assets/logo.png" alt="AntiBlocked logo">
         <span class="auth-brand-text">AntiBlocked</span>
       </div>
       <div class="auth-topbar-actions">
@@ -41,9 +42,9 @@
 
       <section class="auth-card" aria-hidden="true">
         <div class="auth-device-stack">
-          <img src="../extension/antiblocked.png" alt="AntiBlocked interface preview" class="auth-device auth-device-main">
-          <img src="../extension/antiblocked.png" alt="AntiBlocked interface preview" class="auth-device auth-device-laptop">
-          <img src="../extension/antiblocked.png" alt="AntiBlocked interface preview" class="auth-device auth-device-phone">
+          <img src="./assets/logo.png" alt="AntiBlocked interface preview" class="auth-device auth-device-main">
+          <img src="./assets/logo.png" alt="AntiBlocked interface preview" class="auth-device auth-device-laptop">
+          <img src="./assets/logo.png" alt="AntiBlocked interface preview" class="auth-device auth-device-phone">
         </div>
       </section>
     </div>
@@ -90,24 +91,8 @@
   </svg>
 
   <div id="welcome-overlay" class="welcome-overlay hidden" role="status" aria-live="polite">
-    <div class="welcome-aurora">
-      <span class="aurora-blob a"></span><span class="aurora-blob b"></span><span class="aurora-blob c"></span>
-    </div>
-    <div class="welcome-grid"></div>
-    <div class="welcome-stars" id="welcome-stars"></div>
     <div class="welcome-panel">
-      <div class="loader-orb" aria-hidden="true">
-        <span class="orb-ring r1"></span>
-        <span class="orb-ring r2"></span>
-        <span class="orb-ring r3"></span>
-        <span class="orb-sat s1"></span>
-        <span class="orb-sat s2"></span>
-        <span class="orb-sat s3"></span>
-        <div class="orb-core">
-          <img src="../extension/antiblocked.png" alt="">
-        </div>
-      </div>
-      <p class="welcome-kicker">AntiBlocked</p>
+      <img class="welcome-logo" src="./assets/logo.png" alt="AntiBlocked">
       <h1 id="welcome-title">Welcome</h1>
       <p id="welcome-subtitle" class="welcome-subtitle">Loading your classrooms<span class="dots"><i>.</i><i>.</i><i>.</i></span></p>
       <div class="loader-progress"><span id="welcome-progress-bar"></span></div>
@@ -129,9 +114,9 @@
   <div id="app-view" class="hidden">
     <header class="topbar">
       <div class="brand-block">
-        <img class="brand-logo" src="../extension/antiblocked.png" alt="">
-        <div>
-          <h2>AntiBlocked</h2>
+        <img class="brand-logo" src="./assets/logo.png" alt="AntiBlocked">
+        <div class="brand-text">
+          <h2 class="visually-hidden">AntiBlocked</h2>
           <p id="topbar-role"></p>
         </div>
       </div>
@@ -521,7 +506,7 @@
 
               <section id="super-admin-console" class="super-admin-console hidden">
                 <div class="super-admin-profile">
-                  <img src="../extension/antiblocked.png" alt="AntiBlocked logo">
+                  <img src="./assets/logo.png" alt="AntiBlocked logo">
                   <div>
                     <span>Signed in as</span>
                     <strong>antonkrupinski0@gmail.com</strong>
