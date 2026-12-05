@@ -11,56 +11,180 @@
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css?v=20260916d">
   <link rel="stylesheet" href="./dashboard.css?v=20261204b">
+  <link rel="stylesheet" href="./landing.css?v=20261204a">
 </head>
 <body>
-  <div id="auth-view" class="auth-shell">
-    <header class="auth-topbar">
-      <div class="auth-brand">
-        <img class="auth-brand-logo" src="./assets/logo.png" alt="AntiBlocked logo">
-        <span class="auth-brand-text">AntiBlocked</span>
-      </div>
-      <div class="auth-topbar-actions">
-        <button id="auth-top-signin-btn" class="auth-top-btn" type="button">Sign in</button>
-        <a id="create-subscribe-btn" class="auth-top-btn primary" href="./subscription.html">Create and Subscribe</a>
+  <div id="auth-view" class="lp">
+    <header class="lp-nav">
+      <div class="lp-wrap lp-nav-inner">
+        <a class="lp-brand" href="#top" aria-label="AntiBlocked home">
+          <img src="./assets/logo.png" alt="AntiBlocked">
+        </a>
+        <nav class="lp-links" aria-label="Sections">
+          <a href="#features">Features</a>
+          <a href="#how">How it works</a>
+          <a href="#allowlist">Allowed sites</a>
+          <a href="./contact-sales.html">Contact sales</a>
+        </nav>
+        <div class="lp-nav-actions">
+          <button id="auth-top-signin-btn" class="lp-btn lp-btn-quiet" type="button">Sign in</button>
+          <a id="create-subscribe-btn" class="lp-btn lp-btn-primary" href="./subscription.html">Get started</a>
+        </div>
       </div>
     </header>
 
-    <div class="auth-hero">
-      <section class="auth-copy">
-        <p class="auth-kicker">#1 for <span>outcomes</span> in</p>
-        <h1>student safety and productivity</h1>
-        <p class="auth-subtitle">
-          AntiBlocked helps districts create safer schools, empowered teachers,
-          and thriving students with modern classroom visibility.
-        </p>
+    <main id="top">
+      <section class="lp-hero">
+        <div class="lp-wrap lp-hero-grid">
+          <div class="lp-hero-copy">
+            <span class="lp-eyebrow"><span class="lp-eyebrow-dot"></span>Classroom management for Chromebooks</span>
+            <h1>See every screen.<br>Keep every class <em>on task.</em></h1>
+            <p class="lp-lead">AntiBlocked gives teachers live views of student devices, focused browsing with allowed-site lists, and one-click device control, with district-wide policy on top.</p>
+            <div class="lp-cta-row">
+              <a class="lp-btn lp-btn-primary lp-btn-lg" href="./subscription.html">Create and subscribe</a>
+              <a class="lp-btn lp-btn-quiet lp-btn-lg" href="#features">Explore features</a>
+            </div>
+            <ul class="lp-trust">
+              <li><svg class="ico"><use href="#i-test"/></svg>Works with Google Workspace</li>
+              <li><svg class="ico"><use href="#i-test"/></svg>Gemini and AI Overviews blocked</li>
+              <li><svg class="ico"><use href="#i-test"/></svg>Set up in minutes</li>
+            </ul>
+          </div>
 
-        <div class="auth-cta-row">
-          <a class="auth-cta primary" href="./subscription.html">Create and Subscribe</a>
-          <a class="auth-cta ghost" href="#auth-login-card">Explore products</a>
+          <section id="auth-login-card" class="lp-signin" aria-label="Sign in">
+            <h2>Sign in</h2>
+            <p class="lp-signin-sub">Teachers and district admins</p>
+            <label for="auth-email-input">Email</label>
+            <input id="auth-email-input" type="email" placeholder="you@school.edu" autocomplete="email">
+            <label for="auth-password-input">Password</label>
+            <input id="auth-password-input" type="password" placeholder="Enter password" autocomplete="current-password">
+            <button id="auth-login-btn" class="lp-btn lp-btn-primary lp-btn-block" type="button">Sign in</button>
+            <p id="auth-status" aria-live="polite"></p>
+            <p class="lp-signin-foot">New district? <a href="./subscription.html">Create an account</a></p>
+          </section>
+        </div>
+
+        <div class="lp-wrap">
+          <div class="lp-preview" aria-hidden="true">
+            <div class="lp-window-bar"><i></i><i></i><i></i><span>Algebra 1 · Period 2</span></div>
+            <div class="lp-window-body">
+              <aside class="lp-mini-side">
+                <span class="on"><svg class="ico"><use href="#i-screens"/></svg>Screens</span>
+                <span><svg class="ico"><use href="#i-students"/></svg>Students</span>
+                <span><svg class="ico"><use href="#i-tabs"/></svg>Tabs</span>
+                <span><svg class="ico"><use href="#i-control"/></svg>Control</span>
+                <span><svg class="ico"><use href="#i-shield"/></svg>Blocking</span>
+                <span><svg class="ico"><use href="#i-history"/></svg>History</span>
+              </aside>
+              <div class="lp-mini-main">
+                <div class="lp-mini-stats">
+                  <div><small>Online</small><b>24</b></div>
+                  <div><small>Open tabs</small><b>57</b></div>
+                  <div><small>Locked</small><b>1</b></div>
+                  <div><small>Mode</small><b>Allowlist</b></div>
+                </div>
+                <div class="lp-mini-grid">
+                  <div class="lp-tile"><div class="lp-tile-head"><span class="lp-av" style="--h:210">MC</span>Maya C.</div><div class="lp-shot lp-shot-docs"></div><small>Essay draft · Docs</small></div>
+                  <div class="lp-tile"><div class="lp-tile-head"><span class="lp-av" style="--h:140">AR</span>Ava R.</div><div class="lp-shot lp-shot-class"></div><small>Google Classroom</small></div>
+                  <div class="lp-tile"><div class="lp-tile-head"><span class="lp-av" style="--h:30">NK</span>Noah K.</div><div class="lp-shot lp-shot-desmos"></div><small>Desmos · Graphing</small></div>
+                  <div class="lp-tile is-locked"><div class="lp-tile-head"><span class="lp-av" style="--h:0">JP</span>Jordan P.</div><div class="lp-shot lp-shot-locked"><svg class="ico"><use href="#i-lock"/></svg>Screen locked</div><small>Locked by teacher</small></div>
+                  <div class="lp-tile"><div class="lp-tile-head"><span class="lp-av" style="--h:270">SR</span>Sofia R.</div><div class="lp-shot lp-shot-khan"></div><small>Khan Academy</small></div>
+                  <div class="lp-tile"><div class="lp-tile-head"><span class="lp-av" style="--h:190">LO</span>Liam O.</div><div class="lp-shot lp-shot-docs"></div><small>Lab report · Docs</small></div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
 
-      <section class="auth-card" aria-hidden="true">
-        <div class="auth-device-stack">
-          <img src="./assets/logo.png" alt="AntiBlocked interface preview" class="auth-device auth-device-main">
-          <img src="./assets/logo.png" alt="AntiBlocked interface preview" class="auth-device auth-device-laptop">
-          <img src="./assets/logo.png" alt="AntiBlocked interface preview" class="auth-device auth-device-phone">
+      <section id="features" class="lp-section">
+        <div class="lp-wrap">
+          <div class="lp-section-head">
+            <span class="lp-kicker">Features</span>
+            <h2>Everything a teacher needs, in one calm dashboard</h2>
+            <p>Built for real class periods: quick to scan, quick to act, and strict where it matters.</p>
+          </div>
+          <div class="lp-features">
+            <article class="lp-feature"><span class="lp-ico red"><svg class="ico"><use href="#i-screens"/></svg></span><h3>Live screens</h3><p>See every student's current tab and screenshot in one grid. Open any student for their full screen and tab list.</p></article>
+            <article class="lp-feature"><span class="lp-ico blue"><svg class="ico"><use href="#i-control"/></svg></span><h3>Device control</h3><p>Lock screens, send messages, open a link for the whole class, refresh or close tabs in one click.</p></article>
+            <article class="lp-feature"><span class="lp-ico green"><svg class="ico"><use href="#i-shield"/></svg></span><h3>Advanced blocking</h3><p>Block by category, domain or keyword, enforce SafeSearch, and switch on an allowed-sites-only mode.</p></article>
+            <article class="lp-feature"><span class="lp-ico orange"><svg class="ico"><use href="#i-sparkle"/></svg></span><h3>AI kept out of class</h3><p>Gemini, Google AI Mode and AI Overviews are blocked so students do their own thinking.</p></article>
+            <article class="lp-feature"><span class="lp-ico blue"><svg class="ico"><use href="#i-tabs"/></svg></span><h3>Tab management</h3><p>See which sites are open across the class, close distractions and block a domain right from the list.</p></article>
+            <article class="lp-feature"><span class="lp-ico red"><svg class="ico"><use href="#i-history"/></svg></span><h3>Browsing history</h3><p>Review recent and deleted history per student, with filters and search when you need the full story.</p></article>
+            <article class="lp-feature"><span class="lp-ico green"><svg class="ico"><use href="#i-students"/></svg></span><h3>Student management</h3><p>Add students from your district, organize classes and see who's online at a glance.</p></article>
+            <article class="lp-feature"><span class="lp-ico orange"><svg class="ico"><use href="#i-building"/></svg></span><h3>District administration</h3><p>Approve teachers, set district-wide policy and see screen-time insights across every school.</p></article>
+          </div>
         </div>
       </section>
-    </div>
 
-    <section id="auth-login-card" class="auth-login-panel" aria-label="Sign in panel">
-      <h2>Sign in to AntiBlocked</h2>
-      <p>Use email and password to access your account.</p>
-      <label for="auth-email-input">Email</label>
-      <input id="auth-email-input" class="auth-email-input" type="email" placeholder="you@school.edu" aria-label="Email address">
-      <label for="auth-password-input">Password</label>
-      <input id="auth-password-input" class="auth-email-input" type="password" placeholder="Enter password" aria-label="Password">
-      <div class="auth-login-actions">
-        <button id="auth-login-btn" class="auth-email-btn" type="button">Sign in</button>
+      <section id="allowlist" class="lp-section lp-section-alt">
+        <div class="lp-wrap lp-split">
+          <div>
+            <span class="lp-kicker">Only allowed sites</span>
+            <h2>Lock browsing to the sites your lesson needs</h2>
+            <p>Flip one switch and students can open only the sites you list. Google's school tools keep working automatically. Gemini and other Google AI stay blocked.</p>
+            <ul class="lp-checks">
+              <li>Applies to the whole class instantly</li>
+              <li>Everything else goes to a clear "blocked" page</li>
+              <li>District policy always wins over class settings</li>
+            </ul>
+          </div>
+          <div class="lp-allow-card" aria-hidden="true">
+            <div class="lp-allow-head">
+              <div><b>Only allowed sites</b><small>Students can only open these sites</small></div>
+              <span class="lp-switch"><i></i></span>
+            </div>
+            <div class="lp-allow-list"><span>khanacademy.org</span><span>desmos.com</span><span>quizlet.com</span></div>
+            <div class="lp-chips">
+              <span class="ok">Google Search</span><span class="ok">Docs</span><span class="ok">Drive</span><span class="ok">Classroom</span><span class="ok">Gmail</span><span class="ok">Meet</span>
+              <span class="bad">Gemini</span><span class="bad">AI Mode</span><span class="bad">AI Overviews</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="how" class="lp-section">
+        <div class="lp-wrap">
+          <div class="lp-section-head">
+            <span class="lp-kicker">How it works</span>
+            <h2>Up and running before the next bell</h2>
+          </div>
+          <ol class="lp-steps">
+            <li><span class="lp-step-num">1</span><h3>Create your district</h3><p>Subscribe, then invite your teachers. Each district gets its own join code.</p></li>
+            <li><span class="lp-step-num">2</span><h3>Students join</h3><p>Students install the AntiBlocked extension and enter the district code once.</p></li>
+            <li><span class="lp-step-num">3</span><h3>Teach with confidence</h3><p>Teachers add students to classes and see every screen live, right away.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="lp-section lp-final">
+        <div class="lp-wrap">
+          <div class="lp-final-card">
+            <div>
+              <h2>Ready to bring focus back to class?</h2>
+              <p>Set up your district today, or talk to us about a rollout.</p>
+            </div>
+            <div class="lp-cta-row">
+              <a class="lp-btn lp-btn-primary lp-btn-lg" href="./subscription.html">Create and subscribe</a>
+              <a class="lp-btn lp-btn-quiet lp-btn-lg" href="./contact-sales.html">Contact sales</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="lp-footer">
+      <div class="lp-wrap lp-footer-inner">
+        <img src="./assets/logo.png" alt="AntiBlocked">
+        <nav aria-label="Footer">
+          <a href="#features">Features</a>
+          <a href="./subscription.html">Pricing</a>
+          <a href="./contact-sales.html">Contact sales</a>
+          <a href="#auth-login-card">Sign in</a>
+        </nav>
+        <small>© 2026 AntiBlocked</small>
       </div>
-      <p id="auth-status"></p>
-    </section>
+    </footer>
   </div>
 
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -865,6 +989,6 @@
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=20261204b"></script>
+  <script type="module" src="./app.js?v=20261204c"></script>
 </body>
 </html>

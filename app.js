@@ -2221,6 +2221,9 @@ function closeManagedClassroom() {
   classRefPath = "";
   classroomData = null;
   screensGrid.innerHTML = "";
+  screensGrid.dataset.state = "";
+  screenCardsByKey.clear();
+  screenEntriesByKey.clear();
   studentsList.innerHTML = "";
   classCodeDisplay.textContent = "------";
   managedClassroomBar.classList.add("hidden");
@@ -2378,8 +2381,8 @@ function renderClassroomViews() {
       screenModalTitle.textContent = viewingAllClassrooms
         ? `${focusedStudent.displayName || "Student screen"} · ${activeClassName}`
         : focusedStudent.displayName || "Student screen";
-      setScreenModalPreview(focusedStudent);
-      renderStudentModalPanel(focusedStudent);
+      safeRender("screen preview", () => setScreenModalPreview(focusedStudent));
+      safeRender("tabs panel", () => renderStudentModalPanel(focusedStudent));
     } else {
       screenModal.classList.add("hidden");
       selectedStudentContext = null;
@@ -2758,11 +2761,21 @@ function openScreenModal(studentId, classId, student, className = "") {
     toggleHistoryBtn.classList.remove("active");
   }
   screenModalTitle.textContent = className
-    ? `${student.displayName || "Student screen"} · ${className}`
-    : student.displayName || "Student screen";
-  setScreenModalPreview(student);
-  renderStudentModalPanel(student);
+    ? `${student?.displayName || "Student screen"} · ${className}`
+    : student?.displayName || "Student screen";
+  // Show the popup first: a bad field in one student's data must never stop it opening.
   screenModal.classList.remove("hidden");
+  screenModalTabs.__sig = "";
+  safeRender("screen preview", () => setScreenModalPreview(student || {}));
+  safeRender("tabs panel", () => renderStudentModalPanel(student || {}));
+}
+
+function safeRender(label, fn) {
+  try {
+    fn();
+  } catch (error) {
+    console.error(`[AntiBlocked] Could not render ${label}:`, error);
+  }
 }
 
 function updateHistoryControlsVisibility() {
@@ -2794,7 +2807,7 @@ function renderStudentModalPanel(student) {
 }
 
 function renderStudentTabsPanel(student) {
-  const tabs = Array.isArray(student.openTabs) ? student.openTabs : [];
+  const tabs = (Array.isArray(student.openTabs) ? student.openTabs : Object.values(student.openTabs || {})).filter(Boolean);
   const tabsSig = JSON.stringify([selectedStudentContext?.studentId, tabs.map((t) => [t.id, t.title, t.url, t.active, isDomainBlockedForClass(getDomainFromUrl(t.url || ""), selectedStudentContext?.classId)])]);
   if (screenModalTabs.__sig === tabsSig && screenModalTabs.__mode === "tabs") return;
   screenModalTabs.__sig = tabsSig;
@@ -2963,13 +2976,18 @@ function getDomainFromUrl(url) {
 function getClassroomById(classId) {
   if (!classId) return null;
   if (!viewingAllClassrooms && activeTeacherClassId === classId && classroomData) return classroomData;
-  return teacherClassesCache.find((room) => room.classId === classId) || null;
+  if (classroomData && classRefPath === `classrooms/${classId}`) return classroomData;
+  const rooms = Array.isArray(teacherClassesCache) ? teacherClassesCache : Object.values(teacherClassesCache || {});
+  return rooms.find((room) => room?.classId === classId) || null;
 }
 
 function isDomainBlockedForClass(domain, classId) {
   if (!domain || !classId) return false;
   const room = getClassroomById(classId);
-  const blocked = Array.isArray(room?.settings?.blockedDomains) ? room.settings.blockedDomains : [];
+  const raw = room?.settings?.blockedDomains;
+  const blocked = (Array.isArray(raw) ? raw : Object.values(raw || {}))
+    .map((entry) => String(entry || "").trim().toLowerCase())
+    .filter(Boolean);
   return blocked.some((entry) => domain === entry || domain.endsWith(`.${entry}`) || entry.endsWith(`.${domain}`));
 }
 
@@ -3886,7 +3904,10 @@ screensGrid?.addEventListener("click", (event) => {
   const card = event.target.closest(".screen-card[data-key]");
   if (!card) return;
   const entry = screenEntriesByKey.get(card.dataset.key);
-  if (!entry) return;
+  if (!entry) {
+    console.warn("[AntiBlocked] No student data for card", card.dataset.key);
+    return;
+  }
   const actBtn = event.target.closest("[data-act]");
   if (actBtn) {
     event.stopPropagation();
