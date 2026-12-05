@@ -1,209 +1,501 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-import { getAuth, createUserWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import { getDatabase, ref, set, push, get, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { firebaseConfig } from "./firebase-config.js";
+import {
+  getAuth,
+  onAuthStateChanged,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+import * as config from "./firebase-config.js";
 
-const app = initializeApp(firebaseConfig);
+const app = initializeApp(config.firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+const API = String(config.apiBaseUrl || "").replace(/\/+$/, "");
 
-const districtEmail = document.getElementById("district-email");
-const districtPassword = document.getElementById("district-password");
-const districtName = document.getElementById("district-name");
-const districtStudents = document.getElementById("district-students");
-const districtSubscribeBtn = document.getElementById("district-subscribe-btn");
+const $ = (id) => document.getElementById(id);
+const els = {
+  planView: $("plan-view"),
+  resultView: $("result-view"),
+  banner: $("page-banner"),
+  activePlan: $("active-plan"),
+  activeTitle: $("active-plan-title"),
+  activeSub: $("active-plan-sub"),
+  manageBtn: $("manage-billing-btn"),
+  form: $("checkout-form"),
+  accountHint: $("account-hint"),
+  accountFields: $("account-fields"),
+  signedInRow: $("signed-in-row"),
+  signedInEmail: $("signed-in-email"),
+  switchAccount: $("switch-account-btn"),
+  email: $("email"),
+  password: $("password"),
+  detailsTitle: $("details-title"),
+  districtName: $("district-name"),
+  teacherName: $("teacher-name"),
+  subject: $("teacher-subject"),
+  className: $("class-name"),
+  students: $("students"),
+  studentsHint: $("students-hint"),
+  sumPlan: $("sum-plan"),
+  sumStudents: $("sum-students"),
+  sumUnit: $("sum-unit"),
+  sumTotal: $("sum-total"),
+  summaryNote: $("summary-note"),
+  payBtn: $("pay-btn"),
+  payLabel: $("pay-btn-label"),
+  status: $("form-status"),
+  resultIco: $("result-ico"),
+  resultTitle: $("result-title"),
+  resultText: $("result-text"),
+  resultCode: $("result-code"),
+  resultCodeValue: $("result-code-value"),
+  resultPrimary: $("result-primary"),
+  resultRetry: $("result-retry")
+};
 
-const teacherEmail = document.getElementById("teacher-email");
-const teacherPassword = document.getElementById("teacher-password");
-const teacherDistrictName = document.getElementById("teacher-district-name");
-const teacherClassName = document.getElementById("teacher-class-name");
-const teacherName = document.getElementById("teacher-name");
-const teacherSubject = document.getElementById("teacher-subject");
-const teacherStudents = document.getElementById("teacher-students");
-const teacherSubscribeBtn = document.getElementById("teacher-subscribe-btn");
-
-const statusEl = document.getElementById("subscription-status");
-
-function setStatus(message) {
-  statusEl.textContent = message;
-}
-
-function normalizeEmail(email) {
-  return String(email || "").trim().toLowerCase();
-}
-
-function generateJoinCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 8; i += 1) code += chars[Math.floor(Math.random() * chars.length)];
-  return code;
-}
-
-function generateClassCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 6; i += 1) code += chars[Math.floor(Math.random() * chars.length)];
-  return code;
-}
-
-async function createDistrictPlan() {
-  const email = normalizeEmail(districtEmail.value);
-  const password = String(districtPassword.value || "");
-  const name = String(districtName.value || "").trim();
-  const students = Number(districtStudents.value || 0);
-
-  if (!email || !password || !name || students <= 0) {
-    setStatus("Complete all district fields.");
-    return;
+// Defaults match the server; the server's numbers win once loaded.
+const pricing = {
+  interval: "year",
+  currency: "usd",
+  plans: {
+    district: { id: "district", name: "District plan", unitAmount: 1250, minStudents: 1, maxStudents: 100000 },
+    teacher: { id: "teacher", name: "Teacher plan", unitAmount: 350, minStudents: 1, maxStudents: 40 }
   }
+};
+const DEFAULT_STUDENTS = { district: 500, teacher: 30 };
 
-  setStatus("Processing Stripe payment and creating district...");
-  const credential = await createUserWithEmailAndPassword(auth, email, password);
-  const districtId = push(ref(db, "districts")).key;
-  const requestId = push(ref(db, "districtRequests")).key;
-  const subscription = {
-    plan: "district",
-    pricePerStudent: 12.5,
-    students,
-    amount: Number((students * 12.5).toFixed(2)),
-    provider: "stripe",
-    status: "pending_review"
-  };
+let selectedPlan = "district";
+let currentUser = null;
+let authReady;
+const authReadyPromise = new Promise((resolve) => { authReady = resolve; });
 
-  await set(ref(db, `districts/${districtId}`), {
-    districtId,
-    name,
-    joinCode: generateJoinCode(),
-    createdBy: credential.user.uid,
-    createdAt: Date.now(),
-    status: "pending",
-    subscription
+// ---------------------------------------------------------------- helpers
+
+const money = (cents) => (cents / 100).toLocaleString(undefined, { style: "currency", currency: pricing.currency.toUpperCase() });
+
+function icon(name) {
+  return `<svg class="ico"><use href="#i-${name}"/></svg>`;
+}
+
+function showBanner(kind, text) {
+  els.banner.className = `sp-banner ${kind}`;
+  els.banner.innerHTML = `${icon(kind === "info" ? "info" : "alert")}<span></span>`;
+  els.banner.querySelector("span").textContent = text;
+}
+
+function setStatus(text, kind = "error") {
+  els.status.className = `sp-status ${text ? kind : ""}`;
+  els.status.textContent = text || "";
+}
+
+function setBusy(busy, label) {
+  els.payBtn.disabled = busy || !API;
+  els.payBtn.classList.toggle("busy", busy);
+  els.payLabel.textContent = label || "Continue to payment";
+}
+
+async function api(action, payload = {}) {
+  if (!API) throw new Error("Checkout isn't set up yet. Contact sales to subscribe.");
+  let res;
+  try {
+    res = await fetch(`${API}/api/billing`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, ...payload })
+    });
+  } catch {
+    throw new Error("Couldn't reach the payment server. Check your connection and try again.");
+  }
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || "Something went wrong. Try again.");
+  return body;
+}
+
+function friendlyAuthError(error) {
+  switch (error?.code) {
+    case "auth/invalid-email": return "Enter a valid email address.";
+    case "auth/weak-password": return "Use a password with at least 6 characters.";
+    case "auth/wrong-password":
+    case "auth/invalid-credential":
+    case "auth/invalid-login-credentials":
+      return "That email already has an account, and the password doesn't match. Enter its password to continue.";
+    case "auth/too-many-requests": return "Too many attempts. Wait a minute and try again.";
+    case "auth/network-request-failed": return "Network error. Check your connection and try again.";
+    default: return error?.message || "Couldn't create your account.";
+  }
+}
+
+// ---------------------------------------------------------------- pricing + plan picker
+
+function applyPricing() {
+  document.querySelectorAll("[data-price]").forEach((el) => {
+    const plan = pricing.plans[el.dataset.price];
+    if (plan) el.textContent = money(plan.unitAmount);
   });
+  document.querySelectorAll("[data-max]").forEach((el) => {
+    const plan = pricing.plans[el.dataset.max];
+    if (plan) el.textContent = String(plan.maxStudents);
+  });
+  document.querySelectorAll("[data-interval]").forEach((el) => { el.textContent = pricing.interval; });
+  document.querySelectorAll("[data-interval-word]").forEach((el) => { el.textContent = pricing.interval === "month" ? "monthly" : "yearly"; });
+}
 
-  await set(ref(db, `users/${credential.user.uid}`), {
-    email,
-    displayName: "District Administrator",
-    role: "admin",
+function selectPlan(planId, { keepStudents = false } = {}) {
+  if (!pricing.plans[planId]) planId = "district";
+  selectedPlan = planId;
+  const plan = pricing.plans[planId];
+  const isTeacher = planId === "teacher";
+
+  document.querySelectorAll(".sp-plan").forEach((btn) => {
+    const on = btn.dataset.plan === planId;
+    btn.setAttribute("aria-checked", String(on));
+    btn.tabIndex = on ? 0 : -1;
+  });
+  document.querySelectorAll(".teacher-only").forEach((el) => el.classList.toggle("hidden", !isTeacher));
+  els.detailsTitle.textContent = isTeacher ? "Classroom details" : "District details";
+  els.email.placeholder = isTeacher ? "teacher@school.edu" : "admin@district.edu";
+  els.districtName.placeholder = isTeacher ? "Lincoln High School" : "Riverbend School District";
+  els.students.max = String(plan.maxStudents);
+  els.studentsHint.textContent = isTeacher
+    ? `Up to ${plan.maxStudents} students. Change it later in billing.`
+    : "Change it later in billing.";
+  els.summaryNote.textContent = isTeacher
+    ? "Your classroom is created as soon as payment goes through."
+    : "District plans are reviewed by AntiBlocked before your dashboard opens, usually within one business day.";
+
+  const current = Number(els.students.value);
+  if (!keepStudents || !current || current > plan.maxStudents) els.students.value = String(Math.min(DEFAULT_STUDENTS[planId], plan.maxStudents));
+  updateSummary();
+}
+
+function studentCount() {
+  const n = Math.floor(Number(els.students.value));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function updateSummary() {
+  const plan = pricing.plans[selectedPlan];
+  const n = studentCount();
+  const valid = n >= plan.minStudents && n <= plan.maxStudents;
+  els.sumPlan.textContent = plan.name;
+  els.sumStudents.textContent = valid ? n.toLocaleString() : "—";
+  els.sumUnit.textContent = money(plan.unitAmount);
+  els.sumTotal.textContent = valid ? money(plan.unitAmount * n) : "—";
+}
+
+document.querySelectorAll(".sp-plan").forEach((btn) => {
+  btn.addEventListener("click", () => selectPlan(btn.dataset.plan, { keepStudents: true }));
+});
+document.querySelector(".sp-plans").addEventListener("keydown", (event) => {
+  if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+  event.preventDefault();
+  const next = selectedPlan === "district" ? "teacher" : "district";
+  selectPlan(next, { keepStudents: true });
+  document.querySelector(`.sp-plan[data-plan="${next}"]`).focus();
+});
+els.students.addEventListener("input", () => {
+  els.students.classList.remove("invalid");
+  updateSummary();
+});
+els.form.addEventListener("input", (event) => {
+  if (event.target.classList?.contains("invalid")) event.target.classList.remove("invalid");
+  if (els.status.classList.contains("error")) setStatus("");
+});
+
+// ---------------------------------------------------------------- account state
+
+function renderAccount() {
+  const signedIn = Boolean(currentUser);
+  els.accountFields.classList.toggle("hidden", signedIn);
+  els.signedInRow.classList.toggle("hidden", !signedIn);
+  els.accountHint.textContent = signedIn
+    ? "Your plan will be attached to this account."
+    : "You'll use this email and password to sign in to the dashboard.";
+  if (signedIn) els.signedInEmail.textContent = currentUser.email || "your account";
+}
+
+async function loadBillingStatus() {
+  els.activePlan.classList.add("hidden");
+  if (!currentUser || !API) return;
+  try {
+    const status = await api("status", { idToken: await currentUser.getIdToken() });
+    if (status.status === "none" || status.status === "checkout_started") return;
+    const plan = pricing.plans[status.plan]?.name || "Your plan";
+    const active = status.status === "active";
+    els.activeTitle.textContent = active
+      ? `${plan} is active`
+      : `${plan} is ${String(status.status).replace(/_/g, " ")}`;
+    els.activeSub.textContent = active
+      ? `${Number(status.students || 0).toLocaleString()} students, billed ${status.interval === "month" ? "monthly" : "yearly"}. Change seats, payment method or cancel in Stripe.`
+      : "Update your payment method in Stripe to keep access.";
+    els.manageBtn.classList.toggle("hidden", !status.canManage);
+    els.activePlan.classList.remove("hidden");
+  } catch {
+    // Not fatal: the checkout form still works.
+  }
+}
+
+els.switchAccount.addEventListener("click", async () => {
+  await signOut(auth);
+  els.email.value = "";
+  els.password.value = "";
+  els.email.focus();
+});
+
+els.manageBtn.addEventListener("click", async () => {
+  els.manageBtn.disabled = true;
+  try {
+    const { url } = await api("portal", { idToken: await currentUser.getIdToken() });
+    window.location.assign(url);
+  } catch (error) {
+    showBanner("error", error.message);
+    els.manageBtn.disabled = false;
+  }
+});
+
+onAuthStateChanged(auth, (user) => {
+  currentUser = user;
+  authReady();
+  renderAccount();
+  loadBillingStatus();
+});
+
+// ---------------------------------------------------------------- checkout
+
+function validate() {
+  const isTeacher = selectedPlan === "teacher";
+  const plan = pricing.plans[selectedPlan];
+  const problems = [];
+  const mark = (el, message) => { el.classList.add("invalid"); problems.push({ el, message }); };
+
+  if (!currentUser) {
+    if (!/^\S+@\S+\.\S+$/.test(els.email.value.trim())) mark(els.email, "Enter a valid email address.");
+    if (els.password.value.length < 6) mark(els.password, "Use a password with at least 6 characters.");
+  }
+  if (!els.districtName.value.trim()) mark(els.districtName, "Enter your district or school name.");
+  if (isTeacher && !els.teacherName.value.trim()) mark(els.teacherName, "Enter your name.");
+  if (isTeacher && !els.className.value.trim()) mark(els.className, "Enter a classroom name.");
+  const n = studentCount();
+  if (n < plan.minStudents || n > plan.maxStudents || String(n) !== String(Number(els.students.value))) {
+    mark(els.students, `${plan.name} supports ${plan.minStudents.toLocaleString()}–${plan.maxStudents.toLocaleString()} students.`);
+  }
+  if (problems.length) {
+    problems[0].el.focus();
+    setStatus(problems[0].message);
+    return false;
+  }
+  return true;
+}
+
+async function ensureAccount() {
+  if (currentUser) return currentUser;
+  const email = els.email.value.trim().toLowerCase();
+  const password = els.password.value;
+  try {
+    return (await createUserWithEmailAndPassword(auth, email, password)).user;
+  } catch (error) {
+    if (error?.code !== "auth/email-already-in-use") throw new Error(friendlyAuthError(error));
+  }
+  // Coming back to finish an earlier checkout: sign in with the same details.
+  try {
+    return (await signInWithEmailAndPassword(auth, email, password)).user;
+  } catch (error) {
+    throw new Error(friendlyAuthError(error));
+  }
+}
+
+async function ensureProfile(user) {
+  const profileRef = ref(db, `users/${user.uid}`);
+  const snap = await get(profileRef);
+  if (snap.exists()) return;
+  await set(profileRef, {
+    email: String(user.email || "").toLowerCase(),
+    displayName: selectedPlan === "teacher" ? els.teacherName.value.trim() : "District Administrator",
+    role: selectedPlan === "teacher" ? "teacher" : "admin",
     approved: false,
-    districtId,
-    districtName: name,
+    billingStatus: "checkout",
+    districtId: null,
+    districtName: els.districtName.value.trim(),
     updatedAt: Date.now()
   });
-
-  await set(ref(db, `districtRequests/${requestId}`), {
-    requestId,
-    districtId,
-    districtName: name,
-    adminUid: credential.user.uid,
-    adminEmail: email,
-    subscription,
-    status: "pending",
-    createdAt: Date.now()
-  });
-
-  setStatus("District request submitted for Super Admin review.");
-  setTimeout(() => {
-    window.location.href = "./index.html";
-  }, 1200);
 }
 
-async function createTeacherPlan() {
-  const email = normalizeEmail(teacherEmail.value);
-  const password = String(teacherPassword.value || "");
-  const districtNameValue = String(teacherDistrictName.value || "").trim();
-  const className = String(teacherClassName.value || "").trim();
-  const displayName = String(teacherName.value || "").trim();
-  const subject = String(teacherSubject.value || "").trim() || "Other";
-  const students = Number(teacherStudents.value || 0);
-
-  if (!email || !password || !districtNameValue || !className || !displayName || students <= 0) {
-    setStatus("Complete all teacher fields.");
+els.form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  setStatus("");
+  if (!API) {
+    setStatus("Checkout isn't set up yet. Contact sales to subscribe.");
     return;
   }
-  if (students > 40) {
-    setStatus("Teacher plan supports up to 40 students.");
-    return;
-  }
+  if (!validate()) return;
 
-  setStatus("Processing Stripe payment and creating teacher plan...");
-  const credential = await createUserWithEmailAndPassword(auth, email, password);
-
-  const districtsSnap = await get(ref(db, "districts"));
-  const districts = districtsSnap.val() || {};
-  let districtId = Object.keys(districts).find((id) => String(districts[id]?.name || "").toLowerCase() === districtNameValue.toLowerCase());
-
-  if (!districtId) {
-    districtId = push(ref(db, "districts")).key;
-    await set(ref(db, `districts/${districtId}`), {
-      districtId,
-      name: districtNameValue,
-      joinCode: generateJoinCode(),
-      createdBy: credential.user.uid,
-      createdAt: Date.now(),
-      subscription: {
-        plan: "teacher",
-        pricePerStudent: 3.5,
-        students,
-        amount: Number((students * 3.5).toFixed(2)),
-        provider: "stripe",
-        status: "active"
+  setBusy(true, currentUser ? "Starting checkout…" : "Creating your account…");
+  try {
+    const user = await ensureAccount();
+    await ensureProfile(user);
+    setBusy(true, "Opening Stripe…");
+    const { url } = await api("checkout", {
+      idToken: await user.getIdToken(),
+      plan: selectedPlan,
+      students: studentCount(),
+      details: {
+        districtName: els.districtName.value.trim(),
+        teacherName: els.teacherName.value.trim(),
+        className: els.className.value.trim(),
+        subject: els.subject.value
       }
     });
+    saveDraft();
+    window.location.assign(url);
+  } catch (error) {
+    setStatus(error.message || "Couldn't start checkout.");
+    setBusy(false);
   }
+});
 
-  await set(ref(db, `users/${credential.user.uid}`), {
-    email,
-    displayName,
-    role: "teacher",
-    approved: true,
-    districtId,
-    districtName: districtNameValue,
-    activeClassId: null,
-    updatedAt: Date.now()
-  });
-
-  const classId = push(ref(db, "classrooms")).key;
-  await set(ref(db, `classrooms/${classId}`), {
-    classId,
-    classCode: generateClassCode(),
-    className,
-    classType: subject,
-    teacherId: credential.user.uid,
-    teacherName: displayName,
-    districtId,
-    districtName: districtNameValue,
-    createdAt: Date.now(),
-    subscription: {
-      plan: "teacher",
-      maxStudents: 40,
-      purchasedStudents: students
-    },
-    settings: {
-      blockedDomains: [],
-      blockedCategories: [],
-      allowedLinks: ["antonkrupinski.com"],
-      showScreenWatchStatus: false,
-      testModeEnabled: false,
-      testModeAllowedLinks: []
-    },
-    commands: {}
-  });
-
-  await update(ref(db, `users/${credential.user.uid}`), {
-    activeClassId: classId,
-    updatedAt: Date.now()
-  });
-
-  setStatus("Teacher plan created. You can now sign in.");
-  setTimeout(() => {
-    window.location.href = "./index.html";
-  }, 1200);
+// Keep the form (never the password) so a cancelled checkout doesn't lose it.
+const DRAFT_KEY = "antiblocked.checkoutDraft";
+function saveDraft() {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
+      plan: selectedPlan,
+      email: els.email.value.trim(),
+      districtName: els.districtName.value,
+      teacherName: els.teacherName.value,
+      className: els.className.value,
+      subject: els.subject.value,
+      students: els.students.value
+    }));
+  } catch { /* storage blocked */ }
+}
+function restoreDraft() {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || "null");
+    if (!draft) return false;
+    selectPlan(draft.plan);
+    els.email.value = draft.email || "";
+    els.districtName.value = draft.districtName || "";
+    els.teacherName.value = draft.teacherName || "";
+    els.className.value = draft.className || "";
+    if (draft.subject) els.subject.value = draft.subject;
+    if (draft.students) els.students.value = draft.students;
+    updateSummary();
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-districtSubscribeBtn.addEventListener("click", () => {
-  createDistrictPlan().catch((error) => setStatus(error?.message || "Failed to create district plan."));
+// ---------------------------------------------------------------- return from Stripe
+
+function showResult({ state, title, text, code, primary, retry }) {
+  els.planView.classList.add("hidden");
+  els.resultView.classList.remove("hidden");
+  els.resultIco.className = `sp-result-ico ${state}`;
+  els.resultIco.innerHTML = state === "loading"
+    ? '<span class="sp-spinner"></span>'
+    : icon(state === "ok" ? "check" : state === "wait" ? "info" : "alert");
+  els.resultTitle.textContent = title;
+  els.resultText.textContent = text;
+  els.resultCode.classList.toggle("hidden", !code);
+  els.resultCodeValue.textContent = code || "";
+  els.resultPrimary.classList.toggle("hidden", !primary);
+  if (primary) {
+    els.resultPrimary.textContent = primary.label;
+    els.resultPrimary.href = primary.href;
+  }
+  els.resultRetry.classList.toggle("hidden", !retry);
+}
+
+async function confirmReturn(sessionId) {
+  showResult({ state: "loading", title: "Confirming your payment…", text: "This only takes a moment." });
+  await authReadyPromise;
+  if (!currentUser) {
+    showResult({
+      state: "bad",
+      title: "Sign in to finish",
+      text: "Your payment went to Stripe, but this browser isn't signed in to the account that started it. Sign in, then open this page again.",
+      primary: { label: "Go to sign in", href: "./index.html" }
+    });
+    return;
+  }
+
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    let result;
+    try {
+      result = await api("confirm", { idToken: await currentUser.getIdToken(), sessionId });
+    } catch (error) {
+      showResult({ state: "bad", title: "We couldn't confirm your payment", text: error.message, retry: true, primary: { label: "Back to sign in", href: "./index.html" } });
+      return;
+    }
+    if (result.activated) {
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch { /* ignore */ }
+      history.replaceState(null, "", "./subscription.html");
+      if (result.plan === "teacher") {
+        showResult({
+          state: "ok",
+          title: "Your classroom is ready",
+          text: `Payment received. ${result.className || "Your classroom"} is set up. Students enter this join code in the AntiBlocked extension, then you add them to your classroom from the dashboard.`,
+          code: result.joinCode || result.classCode,
+          primary: { label: "Go to dashboard", href: "./index.html" }
+        });
+      } else {
+        showResult({
+          state: "ok",
+          title: "Payment received",
+          text: `Thanks! ${result.districtName || "Your district"} is now waiting for a quick review by AntiBlocked. Your dashboard opens automatically once it's approved, usually within one business day.`,
+          primary: { label: "Go to dashboard", href: "./index.html" }
+        });
+      }
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 2500));
+  }
+  showResult({
+    state: "wait",
+    title: "Payment is processing",
+    text: "Stripe hasn't confirmed the payment yet. Your plan turns on automatically once it does. You can close this page.",
+    retry: true,
+    primary: { label: "Go to dashboard", href: "./index.html" }
+  });
+}
+
+els.resultRetry.addEventListener("click", () => {
+  const sessionId = new URLSearchParams(location.search).get("session_id");
+  if (sessionId) confirmReturn(sessionId);
 });
 
-teacherSubscribeBtn.addEventListener("click", () => {
-  createTeacherPlan().catch((error) => setStatus(error?.message || "Failed to create teacher plan."));
-});
+// ---------------------------------------------------------------- start
+
+async function loadPricing() {
+  if (!API) return;
+  try {
+    const cfg = await api("config");
+    pricing.interval = cfg.interval || pricing.interval;
+    pricing.currency = cfg.currency || pricing.currency;
+    for (const plan of cfg.plans || []) if (pricing.plans[plan.id]) pricing.plans[plan.id] = plan;
+    applyPricing();
+    selectPlan(selectedPlan, { keepStudents: true });
+  } catch {
+    // Keep the defaults.
+  }
+}
+
+const params = new URLSearchParams(location.search);
+applyPricing();
+selectPlan(params.get("plan") === "teacher" ? "teacher" : "district");
+setBusy(false);
+
+if (!API) {
+  showBanner("warn", "Online checkout isn't turned on yet. To subscribe now, contact sales.");
+} else if (params.get("checkout") === "cancelled") {
+  restoreDraft();
+  showBanner("info", "Checkout was cancelled and you weren't charged. Your details are still here when you're ready.");
+}
+
+loadPricing();
+if (params.get("checkout") === "success" && params.get("session_id")) {
+  confirmReturn(params.get("session_id"));
+}

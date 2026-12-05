@@ -573,6 +573,39 @@ async function ensureSuperAdminRecord(user) {
   });
 }
 
+function setPendingCopy(profile) {
+  const title = pendingView?.querySelector("h3");
+  const text = pendingView?.querySelector("p");
+  if (!title || !text) return;
+  pendingView.querySelector(".pending-billing-link")?.remove();
+  const status = profile?.billingStatus;
+  let link = null;
+  if (status === "checkout") {
+    title.textContent = "Finish your subscription";
+    text.textContent = "Your account is created, but checkout wasn't completed. Finish paying to set up your district or classroom.";
+    link = "Finish checkout";
+  } else if (["canceled", "unpaid", "incomplete_expired"].includes(status)) {
+    title.textContent = "Your subscription has ended";
+    text.textContent = "Renew your plan to get back into the dashboard. Your classrooms and settings are kept.";
+    link = "Renew plan";
+  } else if (status === "active" && profile?.role === "admin") {
+    title.textContent = "Your district is under review";
+    text.textContent = "Payment received. AntiBlocked is reviewing your district, usually within one business day. This page opens on its own once it's approved.";
+  } else {
+    title.textContent = "Account pending approval";
+    text.textContent = "Your account is waiting for a district administrator to assign you and approve access. This page updates on its own.";
+  }
+  if (link) {
+    const a = document.createElement("a");
+    a.className = "btn primary pending-billing-link";
+    a.href = "./subscription.html";
+    a.textContent = link;
+    a.style.marginTop = "16px";
+    a.style.display = "inline-flex";
+    pendingView.appendChild(a);
+  }
+}
+
 async function mountUserFlow(user) {
   const userRef = ref(db, `users/${user.uid}`);
   let snap;
@@ -617,10 +650,14 @@ async function mountUserFlow(user) {
       return;
     }
 
-    if (!userProfile.approved) {
+    const billingBlocked = ["checkout", "canceled", "unpaid", "incomplete_expired"].includes(userProfile.billingStatus);
+    if (!userProfile.approved || billingBlocked) {
       resetMainPanels();
-      topbarRole.textContent = "Role: Pending Approval";
-      statusBanner.textContent = "Waiting for district assignment and approval.";
+      setPendingCopy(userProfile);
+      topbarRole.textContent = billingBlocked ? "Role: Subscription needed" : "Role: Pending Approval";
+      statusBanner.textContent = billingBlocked
+        ? "Finish or renew your subscription to open the dashboard."
+        : "Waiting for district assignment and approval.";
       setupModal.classList.add("hidden");
       hideClassPickerPage();
       classCreateModal.classList.add("hidden");

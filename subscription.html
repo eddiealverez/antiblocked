@@ -3,54 +3,183 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Create and Subscribe · AntiBlocked</title>
+  <title>Plans and pricing · AntiBlocked</title>
   <link rel="icon" type="image/png" href="./assets/favicon.png">
   <link rel="apple-touch-icon" href="./assets/logo-full.png">
-  <link rel="stylesheet" href="./styles.css?v=20260920a">
+  <link rel="stylesheet" href="./subscription.css?v=20261205a">
 </head>
-<body class="contact-sales-body">
-  <main class="contact-sales-shell subscription-shell">
-    <img src="./assets/logo.png" alt="AntiBlocked logo" class="contact-sales-logo">
-    <h1>Create and Subscribe</h1>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-building" viewBox="0 0 24 24"><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 9h4a1 1 0 0 1 1 1v11M3 21h18M8 8h3M8 12h3M8 16h3"/></symbol>
+    <symbol id="i-teacher" viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/></symbol>
+    <symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5M11 6l-6 6 6 6"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l9.5 17h-19L12 3z"/><path d="M12 10v4M12 17h.01"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></symbol>
+  </svg>
 
-    <section class="card subscription-card">
-      <h2>District Plan</h2>
-      <p>$12.50 per student</p>
-      <label>Email</label>
-      <input id="district-email" type="email" placeholder="admin@district.edu">
-      <label>Password</label>
-      <input id="district-password" type="password" placeholder="Create password">
-      <label>District name</label>
-      <input id="district-name" type="text" placeholder="Riverbend District">
-      <label>Student count</label>
-      <input id="district-students" type="number" min="1" placeholder="1200">
-      <button id="district-subscribe-btn" class="btn primary" type="button">Pay with Stripe and Create District</button>
+  <header class="sp-nav">
+    <div class="sp-wrap sp-nav-inner">
+      <a class="sp-brand" href="./index.html"><img src="./assets/logo.png" alt="AntiBlocked"></a>
+      <nav class="sp-nav-actions">
+        <a class="sp-btn sp-btn-quiet" href="./contact-sales.html">Contact sales</a>
+        <a class="sp-btn" href="./index.html"><svg class="ico"><use href="#i-arrow-left"/></svg>Back to sign in</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="sp-wrap sp-main">
+    <!-- Checkout form -->
+    <section id="plan-view">
+      <div class="sp-head">
+        <p class="sp-eyebrow">Plans and pricing</p>
+        <h1>Simple per-student pricing</h1>
+        <p class="sp-lead">Pick a plan, tell us about your school, and pay securely with Stripe. Billed <span data-interval-word>yearly</span>. Cancel anytime.</p>
+      </div>
+
+      <div id="page-banner" class="sp-banner hidden" role="status"></div>
+
+      <div id="active-plan" class="sp-card sp-active hidden">
+        <div class="sp-active-ico"><svg class="ico"><use href="#i-check"/></svg></div>
+        <div class="sp-active-text">
+          <strong id="active-plan-title">You have an active plan</strong>
+          <span id="active-plan-sub">Manage seats, payment method and invoices in Stripe.</span>
+        </div>
+        <button id="manage-billing-btn" class="sp-btn" type="button"><svg class="ico"><use href="#i-card"/></svg>Manage billing</button>
+      </div>
+
+      <div class="sp-plans" role="radiogroup" aria-label="Plan">
+        <button class="sp-plan" type="button" role="radio" data-plan="district" aria-checked="true">
+          <div class="sp-plan-top">
+            <span class="sp-plan-ico"><svg class="ico"><use href="#i-building"/></svg></span>
+            <span class="sp-plan-radio" aria-hidden="true"></span>
+          </div>
+          <h2>District plan</h2>
+          <p class="sp-plan-desc">For school districts with many teachers and classrooms.</p>
+          <p class="sp-price"><span data-price="district">$12.50</span><small>/ student / <span data-interval>year</span></small></p>
+          <ul class="sp-feats">
+            <li><svg class="ico"><use href="#i-check"/></svg>Unlimited teachers and classrooms</li>
+            <li><svg class="ico"><use href="#i-check"/></svg>District-wide allowlists and policies</li>
+            <li><svg class="ico"><use href="#i-check"/></svg>Admin dashboard and audit logs</li>
+            <li><svg class="ico"><use href="#i-check"/></svg>AI unblock requests</li>
+          </ul>
+        </button>
+
+        <button class="sp-plan" type="button" role="radio" data-plan="teacher" aria-checked="false">
+          <div class="sp-plan-top">
+            <span class="sp-plan-ico"><svg class="ico"><use href="#i-teacher"/></svg></span>
+            <span class="sp-plan-radio" aria-hidden="true"></span>
+          </div>
+          <h2>Teacher plan</h2>
+          <p class="sp-plan-desc">For a single teacher who wants a classroom running today.</p>
+          <p class="sp-price"><span data-price="teacher">$3.50</span><small>/ student / <span data-interval>year</span></small></p>
+          <ul class="sp-feats">
+            <li><svg class="ico"><use href="#i-check"/></svg><span>One classroom, up to <span data-max="teacher">40</span> students</span></li>
+            <li><svg class="ico"><use href="#i-check"/></svg>Live screens, tab control and locks</li>
+            <li><svg class="ico"><use href="#i-check"/></svg>Blocklists and Test Mode</li>
+            <li><svg class="ico"><use href="#i-check"/></svg>Ready right after payment</li>
+          </ul>
+        </button>
+      </div>
+
+      <form id="checkout-form" class="sp-checkout" novalidate>
+        <div class="sp-card sp-form">
+          <section class="sp-section" id="account-section">
+            <h3>Your account</h3>
+            <p class="sp-hint" id="account-hint">You'll use this email and password to sign in to the dashboard.</p>
+            <div id="signed-in-row" class="sp-signed-in hidden">
+              <span>Signed in as <strong id="signed-in-email"></strong></span>
+              <button id="switch-account-btn" class="sp-link" type="button">Use a different account</button>
+            </div>
+            <div id="account-fields" class="sp-grid">
+              <label class="sp-field">
+                <span>Email</span>
+                <input id="email" type="email" autocomplete="email" placeholder="admin@district.edu" required>
+              </label>
+              <label class="sp-field">
+                <span>Password</span>
+                <input id="password" type="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required>
+              </label>
+            </div>
+          </section>
+
+          <section class="sp-section">
+            <h3 id="details-title">District details</h3>
+            <div class="sp-grid">
+              <label class="sp-field sp-span-2">
+                <span>District or school name</span>
+                <input id="district-name" type="text" autocomplete="organization" placeholder="Riverbend School District" maxlength="120" required>
+              </label>
+              <label class="sp-field teacher-only hidden">
+                <span>Your name</span>
+                <input id="teacher-name" type="text" autocomplete="name" placeholder="Alex Smith" maxlength="120">
+              </label>
+              <label class="sp-field teacher-only hidden">
+                <span>Subject</span>
+                <select id="teacher-subject">
+                  <option>Math</option><option>Science</option><option>English</option><option>Social Studies</option>
+                  <option>Computer Science</option><option>World Languages</option><option>Art</option><option>Music</option>
+                  <option>Physical Education</option><option>Other</option>
+                </select>
+              </label>
+              <label class="sp-field sp-span-2 teacher-only hidden">
+                <span>Classroom name</span>
+                <input id="class-name" type="text" placeholder="Algebra 1 · Period 2" maxlength="120">
+              </label>
+              <label class="sp-field">
+                <span>Number of students</span>
+                <input id="students" type="number" inputmode="numeric" min="1" step="1" value="500" required>
+                <small class="sp-hint" id="students-hint">Change it later in billing.</small>
+              </label>
+            </div>
+          </section>
+        </div>
+
+        <aside class="sp-card sp-summary">
+          <h3>Order summary</h3>
+          <dl>
+            <div><dt>Plan</dt><dd id="sum-plan">District plan</dd></div>
+            <div><dt>Students</dt><dd id="sum-students">500</dd></div>
+            <div><dt>Price per student</dt><dd id="sum-unit">$12.50</dd></div>
+          </dl>
+          <div class="sp-total">
+            <span>Total per <span data-interval>year</span></span>
+            <strong id="sum-total">$6,250.00</strong>
+          </div>
+          <button id="pay-btn" class="sp-btn sp-btn-primary sp-btn-block" type="submit">
+            <svg class="ico"><use href="#i-lock"/></svg><span id="pay-btn-label">Continue to payment</span>
+          </button>
+          <div id="form-status" class="sp-status" aria-live="polite"></div>
+          <p class="sp-fine" id="summary-note">District plans are reviewed by AntiBlocked before your dashboard opens, usually within one business day.</p>
+          <p class="sp-fine sp-stripe"><svg class="ico"><use href="#i-lock"/></svg>Payments are processed by Stripe. AntiBlocked never sees your card.</p>
+        </aside>
+      </form>
     </section>
 
-    <section class="card subscription-card">
-      <h2>Teacher Plan</h2>
-      <p>$3.50 per student (max 40 students)</p>
-      <label>Email</label>
-      <input id="teacher-email" type="email" placeholder="teacher@school.edu">
-      <label>Password</label>
-      <input id="teacher-password" type="password" placeholder="Create password">
-      <label>District name</label>
-      <input id="teacher-district-name" type="text" placeholder="Riverbend District">
-      <label>Classroom name</label>
-      <input id="teacher-class-name" type="text" placeholder="Algebra 1 - Period 2">
-      <label>Your name</label>
-      <input id="teacher-name" type="text" placeholder="Alex Smith">
-      <label>Subject</label>
-      <input id="teacher-subject" type="text" placeholder="Math">
-      <label>Student count (max 40)</label>
-      <input id="teacher-students" type="number" min="1" max="40" placeholder="30">
-      <button id="teacher-subscribe-btn" class="btn primary" type="button">Pay with Stripe and Create Teacher Plan</button>
+    <!-- After returning from Stripe -->
+    <section id="result-view" class="sp-result hidden">
+      <div class="sp-card sp-result-card">
+        <div id="result-ico" class="sp-result-ico loading"><span class="sp-spinner"></span></div>
+        <h1 id="result-title">Confirming your payment…</h1>
+        <p id="result-text" class="sp-lead">This only takes a moment.</p>
+        <div id="result-code" class="sp-code hidden">
+          <span>Student join code</span>
+          <strong id="result-code-value"></strong>
+        </div>
+        <div class="sp-result-actions">
+          <a id="result-primary" class="sp-btn sp-btn-primary hidden" href="./index.html">Go to dashboard</a>
+          <button id="result-retry" class="sp-btn hidden" type="button">Try again</button>
+        </div>
+      </div>
     </section>
-
-    <p id="subscription-status" class="form-help"></p>
-    <a class="auth-cta ghost" href="./index.html">Back to sign in</a>
   </main>
 
-  <script type="module" src="./subscription.js"></script>
+  <footer class="sp-foot">
+    <div class="sp-wrap">© AntiBlocked · <a href="./contact-sales.html">Need a quote or invoice billing? Contact sales</a></div>
+  </footer>
+
+  <script type="module" src="./subscription.js?v=20261205a"></script>
 </body>
 </html>
