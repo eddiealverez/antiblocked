@@ -667,9 +667,9 @@ body:has(#app-view:not(.hidden)) {
   border-radius: var(--radius);
   box-shadow: var(--shadow-1);
   cursor: pointer;
-  animation: ab-fade 0.25s ease both;
   transition: box-shadow 0.15s ease, border-color 0.15s ease;
 }
+#app-view .screen-card.enter { animation: ab-fade 0.25s ease both; }
 #app-view .screen-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-2); transform: none; }
 #app-view .screen-card.is-offline .screen-preview { opacity: 0.6; }
 #app-view .screen-card.is-locked { border-color: #f1c1c1; }

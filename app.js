@@ -19,6 +19,11 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
 
+// Render caches for the live views (see renderScreensGrid / renderClassroomViews).
+let lastListSig = "";
+const screenCardsByKey = new Map();
+const screenEntriesByKey = new Map();
+
 const SUPER_ADMIN_EMAIL = "antonkrupinski0@gmail.com";
 const SUPER_ADMIN_PASSWORD = "Anton201309!";
 const RESTRICTED_DISTRICT_DOMAIN = "antonkrupinski.com";
@@ -2283,7 +2288,7 @@ function setScreenModalPreview(student) {
   screenModalImage.classList.remove("preview-offline");
 
   if (student.lastScreenshot) {
-    screenModalImage.src = student.lastScreenshot;
+    if (screenModalImage.getAttribute("src") !== student.lastScreenshot) screenModalImage.src = student.lastScreenshot;
     screenModalImage.alt = student.displayName || "Student screen";
     screenModalImage.classList.remove("preview-unavailable");
     return;
@@ -2337,11 +2342,24 @@ function renderClassroomViews() {
 
   lastViewEntries = entries;
   renderScreensGrid(entries);
-  renderStudentsTable(entries);
   renderSessionStats(entries, settings);
-  renderTabManagement(entries);
-  renderControlTargets(entries);
-  renderHistoryView(entries);
+  // Heartbeats change lastSeen every second. Redraw these lists only when
+  // something they show changes, so their buttons don't lose clicks.
+  const listSig = JSON.stringify([
+    viewingAllClassrooms,
+    settings,
+    entries.map((e) => {
+      const { lastSeen, lastScreenshot, ...rest } = e.student || {};
+      return [e.classId, e.studentId, e.className, entryStatus(e.student), rest];
+    })
+  ]);
+  if (listSig !== lastListSig) {
+    lastListSig = listSig;
+    renderStudentsTable(entries);
+    renderTabManagement(entries);
+    renderControlTargets(entries);
+    renderHistoryView(entries);
+  }
 
   if (!screenModal.classList.contains("hidden") && selectedStudentContext) {
     const focusedStudent = viewingAllClassrooms
@@ -2485,8 +2503,18 @@ function hideClassPickerPage() {
 
 function renderClassPicker() {
   if (!classPickerList) return;
-  classPickerList.innerHTML = "";
   viewAllClassesBtn.disabled = !teacherClassesCache.length;
+  // Student heartbeats update the classrooms node every second; only rebuild when
+  // something on these cards changes, or the fade-in restarts and cards flicker.
+  const pickerRooms = Array.isArray(teacherClassesCache) ? teacherClassesCache : [];
+  const pickerSig = JSON.stringify(pickerRooms.map((room) => [
+    room.classId, room.className, room.classType, room.classCode,
+    Object.values(room.students || {}).filter((st) => st?.active).length,
+    allClassroomSelection.has(room.classId)
+  ]));
+  if (classPickerList.__sig === pickerSig) return;
+  classPickerList.__sig = pickerSig;
+  classPickerList.innerHTML = "";
 
   if (!teacherClassesCache.length) {
     classPickerList.innerHTML = "<div class=\"card\">No classes yet. Click + to create one.</div>";
@@ -2767,6 +2795,10 @@ function renderStudentModalPanel(student) {
 
 function renderStudentTabsPanel(student) {
   const tabs = Array.isArray(student.openTabs) ? student.openTabs : [];
+  const tabsSig = JSON.stringify([selectedStudentContext?.studentId, tabs.map((t) => [t.id, t.title, t.url, t.active, isDomainBlockedForClass(getDomainFromUrl(t.url || ""), selectedStudentContext?.classId)])]);
+  if (screenModalTabs.__sig === tabsSig && screenModalTabs.__mode === "tabs") return;
+  screenModalTabs.__sig = tabsSig;
+  screenModalTabs.__mode = "tabs";
   tabsCount.textContent = tabs.length ? `${tabs.length} open` : "";
   screenModalTabs.innerHTML = "";
   if (!tabs.length) {
@@ -2860,6 +2892,7 @@ function renderStudentHistoryPanel(student) {
   tabsCount.textContent = history.length
     ? `${filtered.length}/${history.length} events`
     : "";
+  screenModalTabs.__mode = "history";
   screenModalTabs.innerHTML = "";
 
   if (!history.length) {
@@ -3740,33 +3773,77 @@ function renderScreensGrid(entries) {
     return String(a.student?.displayName || "").localeCompare(String(b.student?.displayName || ""));
   });
 
-  screensGrid.innerHTML = "";
-  if (!entries.length) {
-    screensGrid.innerHTML = `
+  if (!entries.length || !filtered.length) {
+    screenCardsByKey.clear();
+    screenEntriesByKey.clear();
+    const message = !entries.length ? "empty" : "nomatch";
+    if (screensGrid.dataset.state !== message) {
+      screensGrid.dataset.state = message;
+      screensGrid.innerHTML = !entries.length
+        ? `
       <div class="empty-state">
         <div class="empty-ico"><svg class="ico"><use href="#i-screens"/></svg></div>
         <h3>No students connected yet</h3>
         <p>Share your district code. Students appear here as soon as the AntiBlocked extension checks in.</p>
-      </div>`;
+      </div>`
+        : '<div class="empty-state small"><p>No students match this filter.</p></div>';
+    }
     return;
   }
-  if (!filtered.length) {
-    screensGrid.innerHTML = '<div class="empty-state small"><p>No students match this filter.</p></div>';
-    return;
+  if (screensGrid.dataset.state !== "cards") {
+    screensGrid.dataset.state = "cards";
+    screensGrid.innerHTML = "";
   }
 
+  // Cards are kept and patched in place. Rebuilding the grid on every heartbeat
+  // (about once a second) made cards flicker and swallowed clicks mid-rebuild.
+  const seen = new Set();
   filtered.forEach((entry, index) => {
-    const { student, studentId, classId, className } = entry;
-    const status = entryStatus(student);
-    const tabs = entryTabs(student);
-    const active = entryActiveTab(student);
-    const name = student.displayName || "Student";
-    const domain = getDomainFromUrl(active?.url || student.currentUrl || "");
-    const card = document.createElement("div");
-    card.className = `screen-card is-${status}`;
-    card.style.setProperty("--i", String(Math.min(index, 20)));
-    card.innerHTML = `
-      <div class="screen-card-head">
+    const key = `${entry.classId}/${entry.studentId}`;
+    seen.add(key);
+    screenEntriesByKey.set(key, entry);
+    let card = screenCardsByKey.get(key);
+    if (!card) {
+      card = document.createElement("div");
+      card.dataset.key = key;
+      card.classList.add("enter");
+      card.addEventListener("animationend", () => card.classList.remove("enter"), { once: true });
+      card.innerHTML = '<div class="screen-card-head"></div><div class="screen-preview"></div><div class="screen-meta"></div>';
+      screenCardsByKey.set(key, card);
+    }
+    patchScreenCard(card, entry);
+    const current = screensGrid.children[index];
+    if (current !== card) screensGrid.insertBefore(card, current || null);
+  });
+
+  for (const [key, card] of screenCardsByKey) {
+    if (!seen.has(key)) {
+      card.remove();
+      screenCardsByKey.delete(key);
+      screenEntriesByKey.delete(key);
+    }
+  }
+}
+
+function patchSection(el, html) {
+  if (el.__html !== html) {
+    el.__html = html;
+    el.innerHTML = html;
+  }
+}
+
+function patchScreenCard(card, entry) {
+  const { student, className } = entry;
+  const status = entryStatus(student);
+  const tabs = entryTabs(student);
+  const active = entryActiveTab(student);
+  const name = student.displayName || "Student";
+  const domain = getDomainFromUrl(active?.url || student.currentUrl || "");
+  const nextClass = `screen-card is-${status}${card.classList.contains("enter") ? " enter" : ""}`;
+  if (card.className !== nextClass) card.className = nextClass;
+
+  const [head, preview, meta] = card.children;
+  patchSection(head, `
         <div class="screen-card-student">
           <span class="screen-avatar" style="--hue:${nameHue(name)}">${esc(studentInitials(name))}</span>
           <div class="screen-card-student-meta">
@@ -3777,13 +3854,24 @@ function renderScreensGrid(entries) {
         <div class="screen-card-quick">
           <button class="mini-btn" data-act="${status === "locked" ? "unlock" : "lock"}" title="${status === "locked" ? "Unlock" : "Lock"}"><svg class="ico"><use href="#i-${status === "locked" ? "unlock" : "lock"}"/></svg></button>
           <button class="mini-btn" data-act="message" title="Message"><svg class="ico"><use href="#i-message"/></svg></button>
-        </div>
-      </div>
-      <div class="screen-preview">
-        ${getScreenPreviewMarkup(student)}
-        ${status === "locked" ? '<div class="lock-veil"><svg class="ico"><use href="#i-lock"/></svg><span>Screen locked</span></div>' : ""}
-      </div>
-      <div class="screen-meta">
+        </div>`);
+
+  // A new screenshot only swaps the image source, so the frame never blanks.
+  const shot = !isStudentOffline(student) && student.lastScreenshot ? student.lastScreenshot : "";
+  const veil = status === "locked" ? '<div class="lock-veil"><svg class="ico"><use href="#i-lock"/></svg><span>Screen locked</span></div>' : "";
+  const previewShape = shot ? `img|${veil}` : `${getScreenPreviewMarkup(student)}${veil}`;
+  if (preview.__shape !== previewShape) {
+    preview.__shape = previewShape;
+    preview.innerHTML = shot ? `<img alt="${esc(name)}">${veil}` : previewShape;
+    preview.__src = "";
+  }
+  if (shot && preview.__src !== shot) {
+    preview.__src = shot;
+    const img = preview.querySelector("img");
+    if (img) img.src = shot;
+  }
+
+  patchSection(meta, `
         <div class="screen-site">
           <span class="site-badge" style="--hue:${nameHue(domain)}">${esc((domain || "?").charAt(0).toUpperCase())}</span>
           <span class="screen-site-title">${esc(active?.title || student.currentUrl || "No active tab yet")}</span>
@@ -3791,24 +3879,25 @@ function renderScreensGrid(entries) {
         <div class="screen-chip-row">
           <span class="screen-chip">${esc(viewingAllClassrooms ? className : (domain || "—"))}</span>
           <span class="screen-chip muted">${tabs.length} tab${tabs.length === 1 ? "" : "s"}</span>
-        </div>
-      </div>
-    `;
-    card.addEventListener("click", (event) => {
-      const actBtn = event.target.closest("[data-act]");
-      if (actBtn) {
-        event.stopPropagation();
-        const act = actBtn.dataset.act;
-        if (act === "lock") sendCommandToEntries([entry], "LOCK_URL");
-        if (act === "unlock") sendCommandToEntries([entry], "UNLOCK_URL");
-        if (act === "message") runInteractiveCommand([entry], "SEND_MESSAGE");
-        return;
-      }
-      openScreenModal(studentId, classId, student, viewingAllClassrooms ? className : "");
-    });
-    screensGrid.appendChild(card);
-  });
+        </div>`);
 }
+
+screensGrid?.addEventListener("click", (event) => {
+  const card = event.target.closest(".screen-card[data-key]");
+  if (!card) return;
+  const entry = screenEntriesByKey.get(card.dataset.key);
+  if (!entry) return;
+  const actBtn = event.target.closest("[data-act]");
+  if (actBtn) {
+    event.stopPropagation();
+    const act = actBtn.dataset.act;
+    if (act === "lock") sendCommandToEntries([entry], "LOCK_URL");
+    if (act === "unlock") sendCommandToEntries([entry], "UNLOCK_URL");
+    if (act === "message") runInteractiveCommand([entry], "SEND_MESSAGE");
+    return;
+  }
+  openScreenModal(entry.studentId, entry.classId, entry.student, viewingAllClassrooms ? entry.className : "");
+});
 
 function renderSessionStats(entries, settings = {}) {
   const online = entries.filter((e) => !isStudentOffline(e.student)).length;
