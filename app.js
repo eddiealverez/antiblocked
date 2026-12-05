@@ -1060,15 +1060,31 @@ function renderDistrictLogs() {
   entries.slice(0, 300).forEach((entry) => {
     const row = document.createElement("div");
     row.className = "admin-row";
-    const action = entry?.action === "unblock_domain" ? "Unblocked" : "Blocked";
     const when = entry?.createdAt ? new Date(entry.createdAt).toLocaleString() : "Unknown time";
-    row.innerHTML = `
+    const isAi = entry?.action === "ai_unblock" || entry?.action === "ai_unblock_denied";
+    if (isAi) {
+      const granted = entry.action === "ai_unblock";
+      const until = granted && entry.expiresAt ? ` · until ${new Date(entry.expiresAt).toLocaleDateString()}` : "";
+      const proof = entry.proofImages ? ` · ${entry.proofImages} proof image${entry.proofImages === 1 ? "" : "s"}` : "";
+      row.classList.add("ai-log-row");
+      row.innerHTML = `
       <div class="admin-row-main">
-        <div class="admin-row-title">${action}: ${entry?.domain || "unknown-domain"}</div>
-        <div class="admin-row-subtitle">Teacher: ${entry?.teacherName || "Unknown"} (${entry?.teacherEmail || "no-email"})</div>
-        <div class="admin-row-subtitle">Class: ${entry?.className || "Class"} · ${when}</div>
+        <div class="admin-row-title"><span class="ai-log-tag ${granted ? "ok" : "no"}">${granted ? "AI unblocked" : "AI denied"}</span>${esc(entry.domain || "unknown-domain")}</div>
+        <div class="admin-row-subtitle">Student: ${esc(entry.studentName || "Student")} (${esc(entry.studentEmail || "no-email")}) · ${esc(when)}${esc(until)}${esc(proof)}</div>
+        ${entry.studentReason ? `<div class="admin-row-subtitle">Reason given: “${esc(entry.studentReason)}”</div>` : ""}
+        ${entry.aiSummary ? `<div class="admin-row-subtitle">AI decision: ${esc(entry.aiSummary)}</div>` : ""}
       </div>
     `;
+    } else {
+      const action = entry?.action === "unblock_domain" ? "Unblocked" : "Blocked";
+      row.innerHTML = `
+      <div class="admin-row-main">
+        <div class="admin-row-title">${action}: ${esc(entry?.domain || "unknown-domain")}</div>
+        <div class="admin-row-subtitle">Teacher: ${esc(entry?.teacherName || "Unknown")} (${esc(entry?.teacherEmail || "no-email")})</div>
+        <div class="admin-row-subtitle">Class: ${esc(entry?.className || "Class")} · ${esc(when)}</div>
+      </div>
+    `;
+    }
     districtLogsList.appendChild(row);
   });
 }
