@@ -8,6 +8,6 @@ export const firebaseConfig = {
   appId: "YOUR_APP_ID"
 };
 
-// Your deployed API (the unblock-api folder on Vercel), e.g. "https://your-api.vercel.app".
-// Used for Stripe checkout on subscription.html. Leave empty to turn checkout off.
+// Where /api/billing lives. Leave empty: the API in web/api deploys with this site on Vercel,
+// so the page uses its own address. Only set this if the API runs somewhere else.
 export const apiBaseUrl = "";

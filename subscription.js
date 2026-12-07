@@ -12,7 +12,8 @@ import * as config from "./firebase-config.js";
 const app = initializeApp(config.firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
-const API = String(config.apiBaseUrl || "").replace(/\/+$/, "");
+// The API is deployed with the site (web/api on Vercel), so by default it's this same origin.
+const API = String(config.apiBaseUrl || (/^https?:$/.test(location.protocol) ? location.origin : "")).replace(/\/+$/, "");
 
 const $ = (id) => document.getElementById(id);
 const els = {
@@ -60,7 +61,14 @@ const pricing = {
   interval: "year",
   currency: "usd",
   plans: {
-    district: { id: "district", name: "District plan", unitAmount: 1250, minStudents: 1, maxStudents: 100000 },
+    district: {
+      id: "district", name: "District plan", unitAmount: 900, minStudents: 1, maxStudents: 100000,
+      tiers: [
+        { from: 1, upTo: 4999, unitAmount: 900 },
+        { from: 5000, upTo: 9999, unitAmount: 800 },
+        { from: 10000, upTo: null, unitAmount: 300 }
+      ]
+    },
     teacher: { id: "teacher", name: "Teacher plan", unitAmount: 350, minStudents: 1, maxStudents: 40 }
   }
 };
@@ -129,10 +137,46 @@ function friendlyAuthError(error) {
 
 // ---------------------------------------------------------------- pricing + plan picker
 
+/** Volume pricing: every student pays the rate of the tier the total falls in. */
+function unitAmountFor(plan, students) {
+  if (!plan.tiers?.length) return plan.unitAmount;
+  let amount = plan.tiers[0].unitAmount;
+  for (const tier of plan.tiers) if (students >= tier.from) amount = tier.unitAmount;
+  return amount;
+}
+
+function tierRange(tier) {
+  return tier.upTo == null
+    ? `${tier.from.toLocaleString()}+ students`
+    : `${tier.from.toLocaleString()}–${tier.upTo.toLocaleString()} students`;
+}
+
+function renderTiers() {
+  document.querySelectorAll("[data-tiers]").forEach((box) => {
+    const plan = pricing.plans[box.dataset.tiers];
+    box.innerHTML = "";
+    if (!plan?.tiers?.length) return;
+    const n = selectedPlan === plan.id ? studentCount() : 0;
+    for (const tier of plan.tiers) {
+      const row = document.createElement("div");
+      const active = n >= tier.from && (tier.upTo == null || n <= tier.upTo);
+      row.className = `sp-tier${active ? " active" : ""}`;
+      row.innerHTML = "<span></span><strong></strong>";
+      row.querySelector("span").textContent = tierRange(tier);
+      row.querySelector("strong").textContent = `${money(tier.unitAmount)} each`;
+      box.appendChild(row);
+    }
+  });
+}
+
 function applyPricing() {
   document.querySelectorAll("[data-price]").forEach((el) => {
     const plan = pricing.plans[el.dataset.price];
     if (plan) el.textContent = money(plan.unitAmount);
+  });
+  document.querySelectorAll("[data-price-from]").forEach((el) => {
+    const plan = pricing.plans[el.dataset.priceFrom];
+    if (plan) el.textContent = money(Math.min(...(plan.tiers || [plan]).map((t) => t.unitAmount)));
   });
   document.querySelectorAll("[data-max]").forEach((el) => {
     const plan = pricing.plans[el.dataset.max];
@@ -181,8 +225,24 @@ function updateSummary() {
   const valid = n >= plan.minStudents && n <= plan.maxStudents;
   els.sumPlan.textContent = plan.name;
   els.sumStudents.textContent = valid ? n.toLocaleString() : "—";
-  els.sumUnit.textContent = money(plan.unitAmount);
-  els.sumTotal.textContent = valid ? money(plan.unitAmount * n) : "—";
+  const unit = unitAmountFor(plan, valid ? n : plan.minStudents);
+  els.sumUnit.textContent = money(unit);
+  els.sumTotal.textContent = valid ? money(unit * n) : "—";
+  renderTiers();
+
+  // Point out the next volume tier, and say so plainly when more students would cost less.
+  const hint = $("tier-hint");
+  const next = valid ? plan.tiers?.find((t) => t.from > n && t.unitAmount < unit) : null;
+  if (!next || next.from > plan.maxStudents) {
+    hint.classList.add("hidden");
+  } else {
+    const nextTotal = next.unitAmount * next.from;
+    const more = next.from - n;
+    hint.textContent = nextTotal <= unit * n
+      ? `Adding ${more.toLocaleString()} more student${more === 1 ? "" : "s"} drops the price to ${money(next.unitAmount)} each and lowers your total to ${money(nextTotal)}.`
+      : `At ${next.from.toLocaleString()}+ students the price drops to ${money(next.unitAmount)} each.`;
+    hint.classList.remove("hidden");
+  }
 }
 
 document.querySelectorAll(".sp-plan").forEach((btn) => {

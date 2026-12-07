@@ -6,7 +6,7 @@
   <title>Plans and pricing · AntiBlocked</title>
   <link rel="icon" type="image/png" href="./assets/favicon.png">
   <link rel="apple-touch-icon" href="./assets/logo-full.png">
-  <link rel="stylesheet" href="./subscription.css?v=20261205a">
+  <link rel="stylesheet" href="./subscription.css?v=20261207a">
 </head>
 <body>
   <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -58,7 +58,8 @@
           </div>
           <h2>District plan</h2>
           <p class="sp-plan-desc">For school districts with many teachers and classrooms.</p>
-          <p class="sp-price"><span data-price="district">$12.50</span><small>/ student / <span data-interval>year</span></small></p>
+          <p class="sp-price sp-price-tiered"><small>From</small><span data-price-from="district">$3.00</span><small>/ student / <span data-interval>year</span></small></p>
+          <div class="sp-tiers" data-tiers="district" aria-label="Volume pricing"></div>
           <ul class="sp-feats">
             <li><svg class="ico"><use href="#i-check"/></svg>Unlimited teachers and classrooms</li>
             <li><svg class="ico"><use href="#i-check"/></svg>District-wide allowlists and policies</li>
@@ -142,12 +143,13 @@
           <dl>
             <div><dt>Plan</dt><dd id="sum-plan">District plan</dd></div>
             <div><dt>Students</dt><dd id="sum-students">500</dd></div>
-            <div><dt>Price per student</dt><dd id="sum-unit">$12.50</dd></div>
+            <div><dt>Price per student</dt><dd id="sum-unit">$9.00</dd></div>
           </dl>
           <div class="sp-total">
             <span>Total per <span data-interval>year</span></span>
-            <strong id="sum-total">$6,250.00</strong>
+            <strong id="sum-total">$4,500.00</strong>
           </div>
+          <p id="tier-hint" class="sp-tier-hint hidden"></p>
           <button id="pay-btn" class="sp-btn sp-btn-primary sp-btn-block" type="submit">
             <svg class="ico"><use href="#i-lock"/></svg><span id="pay-btn-label">Continue to payment</span>
           </button>
@@ -180,6 +182,6 @@
     <div class="sp-wrap">© AntiBlocked · <a href="./contact-sales.html">Need a quote or invoice billing? Contact sales</a></div>
   </footer>
 
-  <script type="module" src="./subscription.js?v=20261205a"></script>
+  <script type="module" src="./subscription.js?v=20261207a"></script>
 </body>
 </html>
