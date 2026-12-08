@@ -2059,3 +2059,246 @@ body:has(#app-view:not(.hidden)) {
 #app-view .ai-log-tag.ok { background: var(--green-tint); color: var(--green); }
 #app-view .ai-log-tag.no { background: var(--brand-tint); color: var(--brand-text); }
 #app-view .ai-log-row .admin-row-subtitle { margin-top: 2px; font-size: 12.5px; line-height: 1.45; }
+
+/* =====================================================================
+   District admin: one view at a time
+   ===================================================================== */
+
+/* The section links replace the separate "District Admin" and "Logs" buttons. */
+#app-view .sidebar:has(#admin-sidebar-links:not(.hidden)) #admin-tab-btn,
+#app-view .sidebar:has(#admin-sidebar-links:not(.hidden)) #logs-tab-btn { display: none; }
+
+#app-view #admin-sidebar-links .admin-nav-btn { padding-left: 10px; font-size: 13.5px; color: var(--text-2); }
+#app-view #admin-sidebar-links .admin-nav-btn .ico { color: var(--faint); }
+#app-view #admin-sidebar-links .admin-nav-btn.active {
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--border), 0 1px 2px rgba(16, 16, 20, 0.05);
+}
+#app-view #admin-sidebar-links .admin-nav-btn.active::before {
+  content: "";
+  position: absolute;
+  left: 0; top: 8px; bottom: 8px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand);
+}
+#app-view #admin-sidebar-links .admin-nav-btn.active .ico { color: var(--brand); }
+#app-view #admin-sidebar-links .nav-badge { background: var(--orange-tint); color: var(--orange); box-shadow: none; }
+#app-view #admin-sidebar-links .sidebar-title:first-child { margin-top: 2px; }
+
+/* Context strip: which district + its join code */
+#app-view .admin-context {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 0 0 16px;
+  padding: 10px 12px 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-1);
+}
+#app-view .admin-context-scope { display: flex; align-items: center; gap: 8px; margin-right: auto; min-width: 0; }
+#app-view .admin-context-scope .ico { color: var(--faint); }
+#app-view .admin-context .scope-line { margin: 0; color: var(--text); font-weight: 600; font-size: 14px; }
+#app-view .admin-context-code { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#app-view .admin-context-code > span {
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--surface-3);
+  color: var(--text-2);
+  font: 600 13px/1.2 var(--mono);
+  letter-spacing: 0.02em;
+}
+
+/* In-page section tabs */
+#app-view .admin-views-nav {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  margin: 0 0 20px;
+  padding: 0 2px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#app-view .admin-view-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 10px 12px 11px;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font: 500 14px/1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  box-shadow: none;
+}
+#app-view .admin-view-tab:hover { color: var(--text); background: none; }
+#app-view .admin-view-tab.active { color: var(--text); font-weight: 600; }
+#app-view .admin-view-tab.active::after {
+  content: "";
+  position: absolute;
+  left: 10px; right: 10px; bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--brand);
+}
+#app-view .admin-view-tab:focus-visible { outline: none; box-shadow: var(--ring); border-radius: 8px; }
+#app-view .admin-count {
+  min-width: 18px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: var(--orange-tint);
+  color: var(--orange);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+#app-view .admin-view { animation: admin-view-in 0.18s ease; }
+@keyframes admin-view-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+#app-view .admin-view > .card + .card { margin-top: 16px; }
+
+/* Clickable stat cards */
+#app-view .stat-card.stat-link {
+  display: block;
+  width: 100%;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+#app-view .stat-card.stat-link:hover { border-color: var(--border-strong); box-shadow: var(--shadow-2); }
+#app-view .stat-card.stat-link:focus-visible { outline: none; box-shadow: var(--ring), var(--shadow-1); }
+
+/* Needs attention */
+#app-view .admin-attention { margin-bottom: 22px; }
+#app-view .admin-attention-list { display: grid; gap: 8px; }
+#app-view .attention-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+#app-view .attention-dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--blue); }
+#app-view .attention-row.warn .attention-dot { background: var(--orange); }
+#app-view .attention-row.ok .attention-dot { background: var(--green); }
+#app-view .attention-row.ok { color: var(--green); font-weight: 500; }
+#app-view .attention-text { flex: 1; min-width: 0; font-size: 14px; color: var(--text-2); }
+#app-view .attention-row.ok .attention-text { color: var(--green); }
+#app-view .attention-text strong { color: var(--text); font-weight: 700; }
+#app-view .attention-row .btn { flex: none; }
+
+#app-view .admin-section-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px; }
+#app-view .admin-section-head .section-title { margin: 0; }
+#app-view .admin-section-head .district-insights-tabs { margin: 0; }
+
+/* Policies */
+#app-view .policy-stack { display: grid; gap: 16px; }
+#app-view .policy-intro { margin: -4px 0 0; }
+#app-view .policy-card { margin: 0; }
+#app-view .policy-card-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 16px; }
+#app-view .policy-card-head h3 { margin: 0; font-size: 16px; }
+#app-view .policy-card-head .form-help { margin-top: 2px; }
+#app-view .policy-ico {
+  width: 34px; height: 34px; flex: none;
+  display: grid; place-items: center;
+  border-radius: 9px;
+  background: var(--brand-tint);
+  color: var(--brand-text);
+}
+#app-view .policy-card .toggle-list { margin: 0; }
+
+#app-view .category-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+#app-view .category-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 12px 6px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text-2);
+  font: 500 13.5px/1 var(--font);
+  cursor: pointer;
+  box-shadow: none;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+#app-view .category-chip:hover { background: var(--surface-3); }
+#app-view .category-chip:disabled { opacity: 0.5; cursor: not-allowed; }
+#app-view .category-chip-box {
+  width: 16px; height: 16px;
+  border-radius: 5px;
+  border: 1.5px solid var(--border-strong);
+  background: var(--surface);
+  display: grid; place-items: center;
+}
+#app-view .category-chip.on { background: var(--brand-tint); border-color: rgba(239, 52, 52, 0.4); color: var(--brand-text); font-weight: 600; }
+#app-view .category-chip.on .category-chip-box { background: var(--brand); border-color: var(--brand); }
+#app-view .category-chip.on .category-chip-box::after {
+  content: "";
+  width: 4px; height: 8px;
+  margin-top: -2px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+
+#app-view .policy-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px 12px 18px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: saturate(180%) blur(12px);
+  -webkit-backdrop-filter: saturate(180%) blur(12px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-2);
+}
+#app-view .policy-savebar .form-help { margin: 0; }
+#app-view .policy-savebar .form-help.dirty { color: var(--orange); font-weight: 600; }
+#app-view .policy-savebar .btn { flex: none; }
+
+@media (max-width: 900px) {
+  #app-view #admin-sidebar-links { display: flex; flex-wrap: wrap; gap: 4px; }
+  #app-view #admin-sidebar-links .admin-nav-btn { width: auto; }
+  #app-view #admin-sidebar-links .admin-nav-btn.active::before { display: none; }
+  #app-view .admin-context-scope { width: 100%; }
+}
+
+/* Small screens: keep the top bar on one row and the sidebar inside the screen. */
+@media (max-width: 860px) {
+  #app-view .layout > * { min-width: 0; }
+  #app-view .topbar { height: auto; min-height: 56px; padding: 8px 12px; gap: 10px; }
+  #app-view .brand-block { flex: none; }
+  #app-view .topbar-right { width: auto; flex: none; margin-left: auto; gap: 8px; }
+  #app-view .sidebar { max-width: 100%; }
+  #app-view #admin-sidebar-links {
+    width: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  #app-view #admin-sidebar-links .admin-nav-btn { flex: none; }
+  /* The in-page tabs already show the sections, so the sidebar copy can go. */
+  #app-view .sidebar:has(#admin-sidebar-links:not(.hidden)) { display: none; }
+}

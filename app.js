@@ -393,6 +393,44 @@ districtRosterSearch?.addEventListener("input", () => {
   renderDistrictStudentRoster();
 });
 
+// ---- District admin views (Overview, People, Classrooms, Students, Policies, Districts)
+const ADMIN_VIEWS = ["overview", "people", "classrooms", "students", "policies", "districts"];
+let currentAdminView = "overview";
+try {
+  const saved = sessionStorage.getItem("antiblocked.adminView");
+  if (ADMIN_VIEWS.includes(saved)) currentAdminView = saved;
+} catch { /* storage blocked */ }
+
+function isAdminViewAllowed(view) {
+  if (!ADMIN_VIEWS.includes(view)) return false;
+  return view !== "districts" || adminContext?.role === "super_admin";
+}
+
+function showAdminView(view, { scroll = true } = {}) {
+  if (!isAdminViewAllowed(view)) view = "overview";
+  currentAdminView = view;
+  try { sessionStorage.setItem("antiblocked.adminView", view); } catch { /* ignore */ }
+  document.querySelectorAll("[data-admin-view-panel]").forEach((panel) => {
+    panel.classList.toggle("hidden", panel.dataset.adminViewPanel !== view);
+  });
+  document.querySelectorAll(".admin-view-tab").forEach((tab) => {
+    const on = tab.dataset.adminView === view;
+    tab.classList.toggle("active", on);
+    tab.setAttribute("aria-selected", String(on));
+  });
+  updateAdminNavActive("admin");
+  if (scroll) document.querySelector("#admin-tab .admin-views-nav")?.scrollIntoView({ block: "nearest" });
+}
+
+function updateAdminNavActive(tabName) {
+  adminSidebarButtons.forEach((btn) => {
+    const on = btn.dataset.tab
+      ? btn.dataset.tab === tabName
+      : tabName === "admin" && btn.dataset.adminView === currentAdminView;
+    btn.classList.toggle("active", on);
+  });
+}
+
 adminSidebarButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     const tabTarget = btn.getAttribute("data-tab");
@@ -400,12 +438,120 @@ adminSidebarButtons.forEach((btn) => {
       activateTab(tabTarget);
       return;
     }
-    const sectionId = btn.getAttribute("data-admin-section");
-    if (!sectionId) return;
-    const section = document.getElementById(sectionId);
-    section?.scrollIntoView({ behavior: "smooth", block: "start" });
+    activateTab("admin");
+    showAdminView(btn.dataset.adminView);
   });
 });
+document.querySelectorAll(".admin-view-tab").forEach((tab) => {
+  tab.addEventListener("click", () => showAdminView(tab.dataset.adminView, { scroll: false }));
+});
+document.getElementById("admin-tab")?.addEventListener("click", (event) => {
+  const target = event.target.closest("[data-admin-goto]");
+  if (target) showAdminView(target.dataset.adminGoto);
+});
+
+// ---- Category chips (drive the hidden multi-select the save code reads)
+const districtCategoryChips = document.getElementById("district-category-chips");
+function renderCategoryChips() {
+  if (!districtCategoryChips || !districtBlockedCategoriesSelect) return;
+  districtCategoryChips.innerHTML = "";
+  Array.from(districtBlockedCategoriesSelect.options).forEach((option) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = `category-chip${option.selected ? " on" : ""}`;
+    chip.setAttribute("aria-pressed", String(option.selected));
+    chip.disabled = districtBlockedCategoriesSelect.disabled;
+    chip.innerHTML = '<span class="category-chip-box" aria-hidden="true"></span><span></span>';
+    chip.lastChild.textContent = option.textContent;
+    chip.addEventListener("click", () => {
+      option.selected = !option.selected;
+      renderCategoryChips();
+      markPoliciesDirty();
+    });
+    districtCategoryChips.appendChild(chip);
+  });
+}
+
+const policyDirtyNote = document.getElementById("policy-dirty-note");
+function markPoliciesDirty(dirty = true) {
+  if (!policyDirtyNote) return;
+  policyDirtyNote.textContent = dirty ? "You have unsaved changes." : "Changes apply to every classroom after you save.";
+  policyDirtyNote.classList.toggle("dirty", dirty);
+}
+document.getElementById("district-settings-panel")?.addEventListener("input", () => markPoliciesDirty());
+document.getElementById("district-settings-panel")?.addEventListener("change", (event) => {
+  if (event.target.matches("input[type=checkbox]")) markPoliciesDirty();
+});
+
+// ---- Needs attention + nav counts
+function setAdminCount(key, count) {
+  document.querySelectorAll(`[data-admin-count="${key}"]`).forEach((el) => {
+    el.textContent = count > 99 ? "99+" : String(count);
+    el.classList.toggle("hidden", !count);
+  });
+}
+
+function renderAdminAttention() {
+  const list = document.getElementById("admin-attention-list");
+  if (!list || !adminContext) return;
+  const isOwner = adminContext.role === "super_admin";
+  const scopeDistrictId = getAdminScopeDistrictId();
+
+  const pendingTeachers = Object.keys(pendingCache || {}).length;
+  const waitingStudents = Object.values(districtStudentsCache || {})
+    .filter((student) => !getDistrictClassroomById(student?.assignedClassId)).length;
+  const districtRequests = isOwner
+    ? Object.values(districtRequestsCache || {}).filter((r) => (r?.status || "pending") === "pending").length
+    : 0;
+  const classrooms = Object.values(classroomsCache || {})
+    .filter((room) => !scopeDistrictId || room?.districtId === scopeDistrictId).length;
+
+  setAdminCount("people", pendingTeachers);
+  setAdminCount("students", waitingStudents);
+  setAdminCount("districts", districtRequests);
+
+  const items = [];
+  if (isOwner && districtRequests) {
+    items.push({ tone: "warn", count: districtRequests, text: `district subscription${districtRequests === 1 ? "" : "s"} waiting for review`, action: "Review", view: "districts" });
+  }
+  if (isOwner && !scopeDistrictId) {
+    items.push({ tone: "info", text: "Open a district to manage its people, classrooms and policies.", action: "Choose district", view: "districts" });
+  }
+  if (pendingTeachers) {
+    items.push({ tone: "warn", count: pendingTeachers, text: `teacher${pendingTeachers === 1 ? "" : "s"} waiting for approval`, action: "Review", view: "people" });
+  }
+  if (scopeDistrictId && waitingStudents) {
+    items.push({ tone: "info", count: waitingStudents, text: `student${waitingStudents === 1 ? "" : "s"} joined but not in a classroom yet`, action: "View students", view: "students" });
+  }
+  if (scopeDistrictId && !classrooms) {
+    items.push({ tone: "info", text: "No classrooms yet. Invite teachers; they create classrooms from their dashboard.", action: "Invite teachers", view: "people" });
+  }
+
+  list.innerHTML = "";
+  if (!items.length) {
+    list.innerHTML = '<div class="attention-row ok"><span class="attention-dot"></span><span class="attention-text">You’re all caught up.</span></div>';
+    return;
+  }
+  items.forEach((item) => {
+    const row = document.createElement("div");
+    row.className = `attention-row ${item.tone}`;
+    row.innerHTML = '<span class="attention-dot"></span><span class="attention-text"></span>';
+    const text = row.querySelector(".attention-text");
+    if (item.count) {
+      const strong = document.createElement("strong");
+      strong.textContent = `${item.count} `;
+      text.appendChild(strong);
+    }
+    text.appendChild(document.createTextNode(item.text));
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn";
+    btn.textContent = item.action;
+    btn.dataset.adminGoto = item.view;
+    row.appendChild(btn);
+    list.appendChild(row);
+  });
+}
 
 createDistrictInviteBtn?.addEventListener("click", createDistrictInvite);
 window.addEventListener("beforeunload", () => {
@@ -783,6 +929,7 @@ function activateTab(tabName) {
 
   if (targetBtn && !targetBtn.classList.contains("hidden")) targetBtn.classList.add("active");
   if (targetTab) targetTab.classList.add("active");
+  updateAdminNavActive(tabName);
 }
 
 async function showSuperAdminPanel() {
@@ -813,6 +960,8 @@ async function mountAdminPanel(profile) {
   superAdminKicker?.classList.toggle("hidden", !isSuperAdmin);
   superAdminConsole?.classList.toggle("hidden", !isSuperAdmin);
   districtRequestsPanel?.classList.toggle("hidden", !isSuperAdmin);
+  document.querySelectorAll(".owner-only").forEach((el) => el.classList.toggle("hidden", !isSuperAdmin));
+  showAdminView(isSuperAdmin && !adminContext.activeDistrictId && currentAdminView === "overview" ? "districts" : currentAdminView, { scroll: false });
   if (adminPanelTitle) {
     adminPanelTitle.textContent = isSuperAdmin ? "Anton’s District Console" : "District Administrator Panel";
   }
@@ -905,10 +1054,23 @@ function renderAdminStats() {
     return room?.districtId === scopeDistrictId;
   }).length;
 
-  adminDistrictCount.textContent = String(districtEntries.length);
+  // Owners see how many districts there are; a district admin sees its students instead.
+  const firstCard = adminDistrictCount.closest(".stat-card");
+  if (adminContext?.role === "super_admin") {
+    adminDistrictCount.textContent = String(districtEntries.length);
+    firstCard?.querySelector(".stat-label")?.replaceChildren("Districts");
+    firstCard?.querySelector(".stat-sub")?.replaceChildren("active");
+    if (firstCard) firstCard.dataset.adminGoto = "districts";
+  } else {
+    adminDistrictCount.textContent = String(Object.keys(districtStudentsCache || {}).length);
+    firstCard?.querySelector(".stat-label")?.replaceChildren("Students");
+    firstCard?.querySelector(".stat-sub")?.replaceChildren("joined this district");
+    if (firstCard) firstCard.dataset.adminGoto = "students";
+  }
   adminPendingCount.textContent = String(pendingCount);
   adminTeacherCount.textContent = String(teacherCount);
   adminClassroomCount.textContent = String(classroomCount);
+  renderAdminAttention();
 }
 
 function watchDistrictRequests() {
@@ -956,6 +1118,7 @@ function renderSuperAdminConsole() {
 
 function renderDistrictRequests() {
   if (!districtRequestsList) return;
+  renderAdminAttention();
   districtRequestsList.innerHTML = "";
 
   if (adminContext?.role !== "super_admin") return;
@@ -1655,6 +1818,7 @@ function setDistrictSettingsControlsDisabled(disabled) {
   districtBlockMicrosoftLoginToggle.disabled = disabled;
   districtAllowedLinksInput.disabled = disabled;
   saveDistrictSettingsBtn.disabled = disabled;
+  renderCategoryChips();
 }
 
 function renderDistrictSettingsPanel() {
@@ -1686,6 +1850,8 @@ function renderDistrictSettingsPanel() {
   Array.from(districtBlockedCategoriesSelect.options).forEach((option) => {
     option.selected = selectedCategories.has(option.value);
   });
+  renderCategoryChips();
+  markPoliciesDirty(false);
 }
 
 async function saveDistrictGlobalSettings() {
@@ -1955,6 +2121,7 @@ function renderDistrictList() {
         watchDistrictLogs();
         watchDistrictInvites();
         renderDistrictInsights();
+        showAdminView("overview");
       });
 
       controls.appendChild(teachersBtn);
@@ -2085,6 +2252,7 @@ function getDistrictClassroomById(classId) {
 
 function renderDistrictStudentRoster() {
   if (!districtRosterList) return;
+  renderAdminStats();
   const districtId = getAdminScopeDistrictId();
   districtRosterList.innerHTML = "";
   if (!districtId) {

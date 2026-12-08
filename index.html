@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css?v=20260916d">
-  <link rel="stylesheet" href="./dashboard.css?v=20261204c">
+  <link rel="stylesheet" href="./dashboard.css?v=20261208a">
   <link rel="stylesheet" href="./landing.css?v=20261204a">
 </head>
 <body>
@@ -291,13 +291,15 @@
         <button data-tab="admin" class="tab-btn hidden" id="admin-tab-btn"><svg class="ico"><use href="#i-building"/></svg><span>District Admin</span></button>
         <button data-tab="logs" class="tab-btn hidden" id="logs-tab-btn"><svg class="ico"><use href="#i-logs"/></svg><span>Logs</span></button>
         <div id="admin-sidebar-links" class="hidden">
-          <p class="sidebar-title">District sections</p>
-          <button class="admin-nav-btn" type="button" data-admin-section="district-dashboard-panel">Overview</button>
-          <button class="admin-nav-btn" type="button" data-admin-section="district-people-panel">Teachers &amp; admins</button>
-          <button class="admin-nav-btn" type="button" data-admin-section="district-students-panel">Students</button>
-          <button class="admin-nav-btn" type="button" data-admin-section="district-classrooms-panel">Classrooms</button>
-          <button class="admin-nav-btn" type="button" data-admin-section="district-settings-panel">Policies</button>
-          <button class="admin-nav-btn" type="button" data-tab="logs">Logs &amp; diagnostics</button>
+          <p class="sidebar-title">District</p>
+          <button class="admin-nav-btn" type="button" data-admin-view="overview"><svg class="ico"><use href="#i-grid"/></svg><span>Overview</span></button>
+          <button class="admin-nav-btn" type="button" data-admin-view="people"><svg class="ico"><use href="#i-students"/></svg><span>People</span><span class="nav-badge hidden" data-admin-count="people"></span></button>
+          <button class="admin-nav-btn" type="button" data-admin-view="classrooms"><svg class="ico"><use href="#i-screens"/></svg><span>Classrooms</span></button>
+          <button class="admin-nav-btn" type="button" data-admin-view="students"><svg class="ico"><use href="#i-students"/></svg><span>Students</span><span class="nav-badge hidden" data-admin-count="students"></span></button>
+          <button class="admin-nav-btn" type="button" data-admin-view="policies"><svg class="ico"><use href="#i-shield"/></svg><span>Policies</span></button>
+          <button class="admin-nav-btn owner-only hidden" type="button" data-admin-view="districts"><svg class="ico"><use href="#i-building"/></svg><span>Districts</span><span class="nav-badge hidden" data-admin-count="districts"></span></button>
+          <p class="sidebar-title">Activity</p>
+          <button class="admin-nav-btn" type="button" data-tab="logs"><svg class="ico"><use href="#i-logs"/></svg><span>Logs &amp; AI requests</span></button>
         </div>
         <div class="sidebar-soon">
           <span class="soon-tag">Coming soon</span>
@@ -640,19 +642,17 @@
                 <div id="super-admin-console-stats" class="super-admin-console-stats"></div>
               </section>
 
-              <div class="stat-strip">
-                <div class="stat-card"><span class="stat-label">Districts</span><strong id="admin-district-count">0</strong><span class="stat-sub">active</span></div>
-                <div class="stat-card warn"><span class="stat-label">Pending</span><strong id="admin-pending-count">0</strong><span class="stat-sub">teacher approvals</span></div>
-                <div class="stat-card"><span class="stat-label">Teachers</span><strong id="admin-teacher-count">0</strong><span class="stat-sub">approved</span></div>
-                <div class="stat-card"><span class="stat-label">Classrooms</span><strong id="admin-classroom-count">0</strong><span class="stat-sub">in scope</span></div>
-              </div>
-
-              <p id="district-scope" class="form-help scope-line"></p>
-
-              <div id="district-code-bar" class="managed-bar hidden">
-                <span id="district-code-label">District join code</span>
-                <button id="copy-district-code-btn" class="btn">Copy code</button>
-                <button id="regenerate-district-code-btn" class="btn">Regenerate</button>
+              <!-- District context: always visible -->
+              <div class="admin-context">
+                <div class="admin-context-scope">
+                  <svg class="ico"><use href="#i-building"/></svg>
+                  <p id="district-scope" class="scope-line"></p>
+                </div>
+                <div id="district-code-bar" class="admin-context-code hidden">
+                  <span id="district-code-label">District join code</span>
+                  <button id="copy-district-code-btn" class="btn"><svg class="ico"><use href="#i-copy"/></svg>Copy code</button>
+                  <button id="regenerate-district-code-btn" class="btn ghost"><svg class="ico"><use href="#i-refresh"/></svg>Regenerate</button>
+                </div>
               </div>
 
               <div id="managed-classroom-bar" class="managed-bar hidden">
@@ -660,124 +660,166 @@
                 <button id="close-managed-classroom-btn" class="btn">Close classroom</button>
               </div>
 
-              <h2 class="section-title">Insights</h2>
-              <div class="seg district-insights-tabs" role="tablist" aria-label="District insights tabs">
-                <button id="district-dashboard-tab-btn" class="seg-btn district-insights-tab active" type="button">Activity</button>
-                <button id="district-screentime-tab-btn" class="seg-btn district-insights-tab" type="button">Screen Time</button>
+              <nav class="admin-views-nav" role="tablist" aria-label="District admin sections">
+                <button class="admin-view-tab active" type="button" role="tab" data-admin-view="overview">Overview</button>
+                <button class="admin-view-tab" type="button" role="tab" data-admin-view="people">People<span class="admin-count hidden" data-admin-count="people"></span></button>
+                <button class="admin-view-tab" type="button" role="tab" data-admin-view="classrooms">Classrooms</button>
+                <button class="admin-view-tab" type="button" role="tab" data-admin-view="students">Students<span class="admin-count hidden" data-admin-count="students"></span></button>
+                <button class="admin-view-tab" type="button" role="tab" data-admin-view="policies">Policies</button>
+                <button class="admin-view-tab owner-only hidden" type="button" role="tab" data-admin-view="districts">Districts<span class="admin-count hidden" data-admin-count="districts"></span></button>
+              </nav>
+
+              <!-- OVERVIEW -->
+              <div class="admin-view" data-admin-view-panel="overview">
+                <div class="stat-strip">
+                  <button type="button" class="stat-card stat-link" data-admin-goto="districts"><span class="stat-label">Districts</span><strong id="admin-district-count">0</strong><span class="stat-sub">active</span></button>
+                  <button type="button" class="stat-card warn stat-link" data-admin-goto="people"><span class="stat-label">Pending</span><strong id="admin-pending-count">0</strong><span class="stat-sub">teacher approvals</span></button>
+                  <button type="button" class="stat-card stat-link" data-admin-goto="people"><span class="stat-label">Teachers</span><strong id="admin-teacher-count">0</strong><span class="stat-sub">approved</span></button>
+                  <button type="button" class="stat-card stat-link" data-admin-goto="classrooms"><span class="stat-label">Classrooms</span><strong id="admin-classroom-count">0</strong><span class="stat-sub">in scope</span></button>
+                </div>
+
+                <section class="card admin-attention">
+                  <div class="admin-panel-head">
+                    <h3>Needs attention</h3>
+                    <p class="form-help">Things waiting on you in this district.</p>
+                  </div>
+                  <div id="admin-attention-list" class="admin-attention-list"></div>
+                </section>
+
+                <div class="admin-section-head">
+                  <h2 class="section-title">Insights</h2>
+                  <div class="seg district-insights-tabs" role="tablist" aria-label="District insights tabs">
+                    <button id="district-dashboard-tab-btn" class="seg-btn district-insights-tab active" type="button">Activity</button>
+                    <button id="district-screentime-tab-btn" class="seg-btn district-insights-tab" type="button">Screen Time</button>
+                  </div>
+                </div>
+
+                <section id="district-dashboard-panel" class="district-insights-panel">
+                  <div class="district-insights-grid">
+                    <article class="card district-insights-card">
+                      <div class="admin-panel-head"><h3>Student activity overview</h3></div>
+                      <div id="district-activity-summary" class="district-summary-grid"></div>
+                    </article>
+                    <article class="card district-insights-card">
+                      <div class="admin-panel-head"><h3>Most used websites</h3></div>
+                      <div id="district-top-sites-list" class="district-bars-list"></div>
+                    </article>
+                    <article class="card district-insights-card district-insights-card-wide">
+                      <div class="admin-panel-head"><h3>Top active students</h3></div>
+                      <div id="district-top-students-list" class="district-bars-list"></div>
+                    </article>
+                  </div>
+                </section>
+
+                <section id="district-screentime-panel" class="district-insights-panel hidden">
+                  <div class="district-insights-grid">
+                    <article class="card district-insights-card district-insights-card-wide">
+                      <div class="admin-panel-head"><h3>District screen time</h3></div>
+                      <div id="district-screentime-summary" class="district-summary-grid"></div>
+                      <div id="district-screentime-chart" class="district-bars-list"></div>
+                    </article>
+                    <article class="card district-insights-card district-insights-card-wide">
+                      <div class="admin-panel-head"><h3>Students</h3></div>
+                      <input id="district-screentime-search" type="text" placeholder="Search student by name or email">
+                      <div id="district-students-list" class="district-students-list"></div>
+                    </article>
+                    <article id="district-student-detail" class="card district-insights-card district-insights-card-wide hidden">
+                      <div class="admin-panel-head"><h3 id="district-student-detail-title">Student Screen Time</h3></div>
+                      <div id="district-student-detail-summary" class="district-summary-grid"></div>
+                      <div id="district-student-screentime-chart" class="district-bars-list"></div>
+                      <div id="district-student-website-times" class="district-website-times"></div>
+                    </article>
+                  </div>
+                </section>
               </div>
 
-              <section id="district-dashboard-panel" class="district-insights-panel">
-                <div class="district-insights-grid">
-                  <article class="card district-insights-card">
-                    <div class="admin-panel-head"><h3>Student activity overview</h3></div>
-                    <div id="district-activity-summary" class="district-summary-grid"></div>
-                  </article>
-                  <article class="card district-insights-card">
-                    <div class="admin-panel-head"><h3>Most used websites</h3></div>
-                    <div id="district-top-sites-list" class="district-bars-list"></div>
-                  </article>
-                  <article class="card district-insights-card district-insights-card-wide">
-                    <div class="admin-panel-head"><h3>Top active students</h3></div>
-                    <div id="district-top-students-list" class="district-bars-list"></div>
-                  </article>
-                </div>
-              </section>
-
-              <section id="district-screentime-panel" class="district-insights-panel hidden">
-                <div class="district-insights-grid">
-                  <article class="card district-insights-card district-insights-card-wide">
-                    <div class="admin-panel-head"><h3>District screen time</h3></div>
-                    <div id="district-screentime-summary" class="district-summary-grid"></div>
-                    <div id="district-screentime-chart" class="district-bars-list"></div>
-                  </article>
-                  <article class="card district-insights-card district-insights-card-wide">
-                    <div class="admin-panel-head"><h3>Students</h3></div>
-                    <input id="district-screentime-search" type="text" placeholder="Search student by name or email">
-                    <div id="district-students-list" class="district-students-list"></div>
-                  </article>
-                  <article id="district-student-detail" class="card district-insights-card district-insights-card-wide hidden">
-                    <div class="admin-panel-head"><h3 id="district-student-detail-title">Student Screen Time</h3></div>
-                    <div id="district-student-detail-summary" class="district-summary-grid"></div>
-                    <div id="district-student-screentime-chart" class="district-bars-list"></div>
-                    <div id="district-student-website-times" class="district-website-times"></div>
-                  </article>
-                </div>
-              </section>
-
-              <h2 class="section-title">Organization</h2>
-              <div class="district-admin-content-grid">
-                <section id="district-requests-panel" class="card district-admin-table-card district-admin-table-wide hidden">
+              <!-- PEOPLE -->
+              <div class="admin-view hidden" data-admin-view-panel="people">
+                <section class="card district-admin-table-card">
                   <div class="admin-panel-head">
-                    <h3>District requests</h3>
-                    <p class="form-help">Review districts created through subscriptions before enabling them.</p>
+                    <h3>Pending teacher approvals</h3>
+                    <p class="form-help">People who signed in and are waiting for access. Approve them into this district or decline.</p>
                   </div>
-                  <div id="district-requests-list" class="admin-list district-admin-table-list"></div>
-                </section>
-
-                <section class="card district-admin-table-card">
-                  <div class="admin-panel-head"><h3>Districts</h3></div>
-                  <div id="district-list" class="admin-list district-admin-table-list"></div>
-                </section>
-
-                <section class="card district-admin-table-card">
-                  <div class="admin-panel-head"><h3>Pending teacher approvals</h3></div>
                   <div id="pending-teachers" class="admin-list district-admin-table-list"></div>
                 </section>
 
-                <section id="district-people-panel" class="card district-admin-table-card district-admin-table-wide">
+                <section id="district-people-panel" class="card district-admin-table-card">
                   <div class="admin-panel-head">
-                    <h3>Teachers and administrators</h3>
-                    <p class="form-help">Invite people by link. They join this district when they sign in.</p>
+                    <h3>Invite teachers and administrators</h3>
+                    <p class="form-help">Create an invite link. People join this district when they sign in with it, no approval needed.</p>
                   </div>
                   <div class="invite-controls">
-                    <select id="district-invite-role">
+                    <select id="district-invite-role" aria-label="Role">
                       <option value="teacher">Teacher</option>
                       <option value="admin">District Administrator</option>
                     </select>
-                    <input id="district-invite-email" type="email" placeholder="person@school.edu">
-                    <button id="create-district-invite-btn" class="btn primary" type="button">Create invite link</button>
+                    <input id="district-invite-email" type="email" placeholder="person@school.edu" aria-label="Email">
+                    <button id="create-district-invite-btn" class="btn primary" type="button"><svg class="ico"><use href="#i-link"/></svg>Create invite link</button>
                   </div>
                   <div id="district-invite-links" class="admin-list district-admin-table-list"></div>
                 </section>
               </div>
 
-              <h2 class="section-title">Classrooms &amp; students</h2>
-              <div class="district-admin-content-grid">
-                <section id="district-classrooms-panel" class="card district-admin-table-card district-admin-table-wide">
-                  <div class="admin-panel-head"><h3>District classrooms</h3></div>
+              <!-- CLASSROOMS -->
+              <div class="admin-view hidden" data-admin-view-panel="classrooms">
+                <section id="district-classrooms-panel" class="card district-admin-table-card">
+                  <div class="admin-panel-head">
+                    <h3>District classrooms</h3>
+                    <p class="form-help">Every classroom in this district. Open one to see its screens and settings as the teacher does.</p>
+                  </div>
                   <div id="district-classrooms" class="admin-list district-admin-table-list"></div>
                 </section>
+              </div>
 
-                <section id="district-students-panel" class="card district-admin-table-card district-admin-table-wide">
+              <!-- STUDENTS -->
+              <div class="admin-view hidden" data-admin-view-panel="students">
+                <section id="district-students-panel" class="card district-admin-table-card">
                   <div class="admin-panel-head">
                     <h3>Students</h3>
-                    <p class="form-help">Students waiting for a classroom or enrolled in this district.</p>
+                    <p class="form-help">Students who joined this district with its join code, and which classroom each one is in.</p>
                   </div>
-                  <input id="district-roster-search" type="text" placeholder="Search student by name or email">
+                  <input id="district-roster-search" type="search" placeholder="Search student by name or email">
                   <div id="district-roster-list" class="admin-list district-admin-table-list"></div>
                 </section>
               </div>
 
-              <h2 class="section-title">District-wide policies</h2>
-              <section id="district-settings-panel" class="card district-admin-settings-card">
-                <div class="admin-panel-head">
-                  <h3>Global blocking</h3>
-                  <p class="form-help">These settings apply across the selected district and override classroom rules.</p>
-                </div>
+              <!-- POLICIES -->
+              <div class="admin-view hidden" data-admin-view-panel="policies">
+                <div id="district-settings-panel" class="policy-stack">
+                  <p class="form-help policy-intro">District policies apply to every classroom in the district and override classroom rules.</p>
 
-                <div class="policy-grid">
-                  <div>
-                    <label>Blocked domains (comma-separated)</label>
-                    <textarea id="district-blocked-domains" rows="4" placeholder="example.com, youtube.com"></textarea>
-
-                    <div id="district-allowlist-links-wrap">
-                      <label>Always unblocked links (one per line or comma-separated)</label>
-                      <textarea id="district-allowed-links" rows="5" placeholder="khanacademy.org&#10;schoology.com&#10;docs.google.com"></textarea>
+                  <section class="card policy-card">
+                    <div class="policy-card-head">
+                      <span class="policy-ico"><svg class="ico"><use href="#i-link"/></svg></span>
+                      <div>
+                        <h3>Websites</h3>
+                        <p class="form-help">Block specific sites everywhere, and list sites that should always stay open.</p>
+                      </div>
                     </div>
-                  </div>
-                  <div>
-                    <label>Blocked categories</label>
-                    <select id="district-blocked-categories" class="category-dropdown" multiple size="12">
+                    <div class="policy-grid">
+                      <div>
+                        <label for="district-blocked-domains">Blocked websites</label>
+                        <textarea id="district-blocked-domains" rows="5" placeholder="example.com, youtube.com"></textarea>
+                        <p class="form-help">Separate with commas or new lines.</p>
+                      </div>
+                      <div id="district-allowlist-links-wrap">
+                        <label for="district-allowed-links">Always allowed websites</label>
+                        <textarea id="district-allowed-links" rows="5" placeholder="khanacademy.org&#10;schoology.com&#10;docs.google.com"></textarea>
+                        <p class="form-help">These stay open even in strict allowlist mode.</p>
+                      </div>
+                    </div>
+                  </section>
+
+                  <section class="card policy-card">
+                    <div class="policy-card-head">
+                      <span class="policy-ico"><svg class="ico"><use href="#i-shield"/></svg></span>
+                      <div>
+                        <h3>Blocked categories</h3>
+                        <p class="form-help">Click a category to block it across the district.</p>
+                      </div>
+                    </div>
+                    <div id="district-category-chips" class="category-chips" role="group" aria-label="Blocked categories"></div>
+                    <select id="district-blocked-categories" class="category-dropdown visually-hidden" multiple size="12" aria-hidden="true" tabindex="-1">
                       <option value="social">Social Media</option>
                       <option value="games">Games</option>
                       <option value="adult">Adult Content</option>
@@ -791,36 +833,66 @@
                       <option value="vpn-proxy">VPN/Proxy</option>
                       <option value="gambling">Gambling</option>
                     </select>
-                    <p class="form-help">Hold Cmd/Ctrl to select several.</p>
+                  </section>
+
+                  <section class="card policy-card">
+                    <div class="policy-card-head">
+                      <span class="policy-ico"><svg class="ico"><use href="#i-lock"/></svg></span>
+                      <div>
+                        <h3>Access mode and sign-in</h3>
+                        <p class="form-help">Lock the district down to approved sites, and control third-party sign-in.</p>
+                      </div>
+                    </div>
+                    <div class="toggle-list">
+                      <div class="district-toggle-row">
+                        <div>
+                          <label for="district-allowlist-toggle" class="district-toggle-label">Strict district allowlist mode</label>
+                          <p class="form-help">Only always-allowed websites and core Google services open. Google search stays allowed; AI Overview and Gemini are blocked.</p>
+                        </div>
+                        <label class="switch"><input id="district-allowlist-toggle" type="checkbox" class="district-toggle-input"><span class="slider"></span></label>
+                      </div>
+                      <div class="district-toggle-row">
+                        <div>
+                          <label for="district-block-google-login-toggle" class="district-toggle-label">Block Google login methods</label>
+                          <p class="form-help">Blocks common “Sign in with Google” flows for students.</p>
+                        </div>
+                        <label class="switch"><input id="district-block-google-login-toggle" type="checkbox" class="district-toggle-input"><span class="slider"></span></label>
+                      </div>
+                      <div class="district-toggle-row">
+                        <div>
+                          <label for="district-block-microsoft-login-toggle" class="district-toggle-label">Block Microsoft login methods</label>
+                          <p class="form-help">Microsoft school/student sign-in stays allowed.</p>
+                        </div>
+                        <label class="switch"><input id="district-block-microsoft-login-toggle" type="checkbox" class="district-toggle-input"><span class="slider"></span></label>
+                      </div>
+                    </div>
+                  </section>
+
+                  <div class="policy-savebar">
+                    <span id="policy-dirty-note" class="form-help">Changes apply to every classroom after you save.</span>
+                    <button id="save-district-settings-btn" class="btn primary">Save district settings</button>
                   </div>
                 </div>
+              </div>
 
-                <div class="toggle-list">
-                  <div class="district-toggle-row">
-                    <div>
-                      <label for="district-allowlist-toggle" class="district-toggle-label">Strict district allowlist mode</label>
-                      <p class="form-help">Only approved links + core Google services. Google search stays allowed; AI Overview and Gemini are blocked.</p>
-                    </div>
-                    <label class="switch"><input id="district-allowlist-toggle" type="checkbox" class="district-toggle-input"><span class="slider"></span></label>
+              <!-- DISTRICTS (owner) -->
+              <div class="admin-view hidden" data-admin-view-panel="districts">
+                <section id="district-requests-panel" class="card district-admin-table-card hidden">
+                  <div class="admin-panel-head">
+                    <h3>District requests</h3>
+                    <p class="form-help">Paid district subscriptions waiting for review before the district opens.</p>
                   </div>
-                  <div class="district-toggle-row">
-                    <div>
-                      <label for="district-block-google-login-toggle" class="district-toggle-label">Block Google login methods</label>
-                      <p class="form-help">Blocks common “Sign in with Google” flows for students.</p>
-                    </div>
-                    <label class="switch"><input id="district-block-google-login-toggle" type="checkbox" class="district-toggle-input"><span class="slider"></span></label>
-                  </div>
-                  <div class="district-toggle-row">
-                    <div>
-                      <label for="district-block-microsoft-login-toggle" class="district-toggle-label">Block Microsoft login methods</label>
-                      <p class="form-help">Microsoft school/student sign-in stays allowed.</p>
-                    </div>
-                    <label class="switch"><input id="district-block-microsoft-login-toggle" type="checkbox" class="district-toggle-input"><span class="slider"></span></label>
-                  </div>
-                </div>
+                  <div id="district-requests-list" class="admin-list district-admin-table-list"></div>
+                </section>
 
-                <button id="save-district-settings-btn" class="btn primary">Save district settings</button>
-              </section>
+                <section class="card district-admin-table-card">
+                  <div class="admin-panel-head">
+                    <h3>Districts</h3>
+                    <p class="form-help">Open a district to manage its people, classrooms and policies.</p>
+                  </div>
+                  <div id="district-list" class="admin-list district-admin-table-list"></div>
+                </section>
+              </div>
             </div>
           </div>
         </section>
@@ -830,7 +902,7 @@
             <div>
               <p class="eyebrow">Audit</p>
               <h1>District Logs</h1>
-              <p class="form-help">Teacher block/unblock actions are recorded here.</p>
+              <p class="form-help">Teacher block and unblock actions, and every AI unblock request with the student's reason and the AI's decision.</p>
             </div>
           </div>
           <div class="card">
@@ -989,6 +1061,6 @@
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=20261205a"></script>
+  <script type="module" src="./app.js?v=20261208a"></script>
 </body>
 </html>
