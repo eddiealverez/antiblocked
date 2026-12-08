@@ -1,9 +1,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
   getAuth,
-  createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  fetchSignInMethodsForEmail,
   signOut,
   onAuthStateChanged
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
@@ -15,7 +13,10 @@ import {
   update,
   onValue,
   remove,
-  push
+  push,
+  query,
+  orderByChild,
+  equalTo
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -25,7 +26,8 @@ const screenCardsByKey = new Map();
 const screenEntriesByKey = new Map();
 
 const SUPER_ADMIN_EMAIL = "antonkrupinski0@gmail.com";
-const SUPER_ADMIN_PASSWORD = "Anton201309!";
+// Must match LOCKED_REDIRECT_URL in the extension.
+const LOCKED_SCREEN_URL = `https://blocked.antiblocked.com/?reason=${encodeURIComponent("Screen locked by your teacher")}`;
 const RESTRICTED_DISTRICT_DOMAIN = "antonkrupinski.com";
 const RESTRICTED_DISTRICT_DOMAIN_ERROR = "Error, this link has restrictions for districts, blocking is not avaliable for this domain.";
 
@@ -625,38 +627,6 @@ onAuthStateChanged(auth, async (user) => {
   await mountUserFlow(user);
 });
 
-ensureSuperAdminBootstrap();
-
-async function ensureSuperAdminBootstrap() {
-  try {
-    const methods = await fetchSignInMethodsForEmail(auth, SUPER_ADMIN_EMAIL);
-    if (methods.length) return;
-
-    const secondaryApp = initializeApp(firebaseConfig, "super-admin-bootstrap");
-    const secondaryAuth = getAuth(secondaryApp);
-    const credential = await createUserWithEmailAndPassword(secondaryAuth, SUPER_ADMIN_EMAIL, SUPER_ADMIN_PASSWORD);
-
-    await set(ref(db, `users/${credential.user.uid}`), {
-      email: SUPER_ADMIN_EMAIL,
-      displayName: "Super Admin",
-      role: "super_admin",
-      approved: true,
-      districtId: null,
-      districtName: "All districts",
-      updatedAt: Date.now()
-    });
-    await set(ref(db, "system/superAdmin"), {
-      email: SUPER_ADMIN_EMAIL,
-      role: "super_admin",
-      updatedAt: Date.now()
-    });
-  } catch (error) {
-    if (error?.code !== "auth/email-already-in-use") {
-      setAuthMessage(`Super admin bootstrap warning: ${error?.message || "unknown error"}`);
-    }
-  }
-}
-
 async function handleEmailPasswordLogin() {
   const email = normalizeEmail(authEmailInput?.value || "");
   const password = String(authPasswordInput?.value || "");
@@ -975,8 +945,14 @@ async function mountAdminPanel(profile) {
 
   cleanupAdminWatchers();
 
-  stopDistrictsWatcher = onValue(ref(db, "districts"), (snapshot) => {
-    districtsCache = snapshot.val() || {};
+  // Database rules only let the super admin read every district, classroom and user.
+  // A district admin reads their own district's records.
+  const ownDistrictId = adminContext.districtId || "";
+  const districtsSource = isSuperAdminContext() ? ref(db, "districts") : ref(db, `districts/${ownDistrictId || "_none"}`);
+  stopDistrictsWatcher = onValue(districtsSource, (snapshot) => {
+    districtsCache = isSuperAdminContext()
+      ? snapshot.val() || {}
+      : (snapshot.exists() ? { [ownDistrictId]: snapshot.val() } : {});
     if (adminContext.role === "super_admin" && !adminContext.activeDistrictId) {
       const firstDistrictId = Object.keys(districtsCache)[0] || null;
       if (firstDistrictId) adminContext.activeDistrictId = firstDistrictId;
@@ -1003,7 +979,7 @@ async function mountAdminPanel(profile) {
     renderSuperAdminConsole();
   });
 
-  stopAdminClassroomsWatcher = onValue(ref(db, "classrooms"), (snapshot) => {
+  stopAdminClassroomsWatcher = onValue(districtScopedRef("classrooms"), (snapshot) => {
     classroomsCache = snapshot.val() || {};
     renderDistrictClassrooms();
     renderDistrictStudentRoster();
@@ -1014,7 +990,7 @@ async function mountAdminPanel(profile) {
 
   watchDistrictStudents();
 
-  stopUsersWatcher = onValue(ref(db, "users"), (snapshot) => {
+  stopUsersWatcher = onValue(districtScopedRef("users"), (snapshot) => {
     usersCache = snapshot.val() || {};
     renderAdminStats();
     renderDistrictInsights();
@@ -1261,18 +1237,27 @@ function renderDistrictLogs() {
     const row = document.createElement("div");
     row.className = "admin-row";
     const when = entry?.createdAt ? new Date(entry.createdAt).toLocaleString() : "Unknown time";
-    const isAi = entry?.action === "ai_unblock" || entry?.action === "ai_unblock_denied";
-    if (isAi) {
-      const granted = entry.action === "ai_unblock";
+    const REQUEST_TAGS = {
+      ai_unblock: ["AI unblocked", "ok"],
+      ai_unblock_denied: ["AI denied", "no"],
+      ai_unblock_recommended: ["AI → teacher", "ok"],
+      teacher_unblock: ["Teacher approved", "ok"],
+      teacher_unblock_denied: ["Teacher denied", "no"],
+      teacher_unblock_revoked: ["Teacher revoked", "no"]
+    };
+    const tag = REQUEST_TAGS[entry?.action];
+    if (tag) {
+      const granted = entry.action === "ai_unblock" || entry.action === "teacher_unblock";
       const until = granted && entry.expiresAt ? ` · until ${new Date(entry.expiresAt).toLocaleDateString()}` : "";
       const proof = entry.proofImages ? ` · ${entry.proofImages} proof image${entry.proofImages === 1 ? "" : "s"}` : "";
       row.classList.add("ai-log-row");
       row.innerHTML = `
       <div class="admin-row-main">
-        <div class="admin-row-title"><span class="ai-log-tag ${granted ? "ok" : "no"}">${granted ? "AI unblocked" : "AI denied"}</span>${esc(entry.domain || "unknown-domain")}</div>
+        <div class="admin-row-title"><span class="ai-log-tag ${tag[1]}">${tag[0]}</span>${esc(entry.domain || "unknown-domain")}</div>
         <div class="admin-row-subtitle">Student: ${esc(entry.studentName || "Student")} (${esc(entry.studentEmail || "no-email")}) · ${esc(when)}${esc(until)}${esc(proof)}</div>
         ${entry.studentReason ? `<div class="admin-row-subtitle">Reason given: “${esc(entry.studentReason)}”</div>` : ""}
-        ${entry.aiSummary ? `<div class="admin-row-subtitle">AI decision: ${esc(entry.aiSummary)}</div>` : ""}
+        ${entry.aiSummary ? `<div class="admin-row-subtitle">${entry.action === "teacher_unblock_denied" ? "Teacher's note" : "AI decision"}: ${esc(entry.aiSummary)}</div>` : ""}
+        ${entry.teacherName && entry.action.startsWith("teacher_") ? `<div class="admin-row-subtitle">Teacher: ${esc(entry.teacherName)}</div>` : ""}
       </div>
     `;
     } else {
@@ -1925,7 +1910,7 @@ async function propagateDistrictSettingsToClassrooms(districtId, settings) {
     ? Boolean(normalizeDistrictSettings(districtsCache?.[districtId]?.settings || {}).blockMicrosoftLoginMethods)
     : Boolean(settings.blockMicrosoftLoginMethods);
 
-  const snapshot = await get(ref(db, "classrooms"));
+  const snapshot = await get(query(ref(db, "classrooms"), orderByChild("districtId"), equalTo(districtId)));
   const allClassrooms = snapshot.val() || {};
   const updates = Object.entries(allClassrooms)
     .filter(([, room]) => room?.districtId === districtId)
@@ -2473,6 +2458,7 @@ function watchClassroom() {
     classroomData = snapshot.val();
     renderClassroomViews();
   });
+  watchPulseData(classRefPath.split("/").pop());
 }
 
 function isStudentOffline(student) {
@@ -2567,6 +2553,7 @@ function renderClassroomViews() {
   lastViewEntries = entries;
   renderScreensGrid(entries);
   renderSessionStats(entries, settings);
+  renderPulse(entries, settings);
   // Heartbeats change lastSeen every second. Redraw these lists only when
   // something they show changes, so their buttons don't lose clicks.
   const listSig = JSON.stringify([
@@ -2705,7 +2692,8 @@ function watchTeacherClasses() {
     stopTeacherClassesWatcher();
     stopTeacherClassesWatcher = null;
   }
-  stopTeacherClassesWatcher = onValue(ref(db, "classrooms"), (snapshot) => {
+  const ownClasses = query(ref(db, "classrooms"), orderByChild("teacherId"), equalTo(currentUser.uid));
+  stopTeacherClassesWatcher = onValue(ownClasses, (snapshot) => {
     const all = snapshot.val() || {};
     teacherClassesCache = Object.values(all).filter((room) => room.teacherId === currentUser.uid);
     renderClassPicker();
@@ -3544,6 +3532,17 @@ async function setTeacherOnlineStatus(online, classId) {
       teacherName: userProfile.displayName || "",
       classType: classroomData?.classType || null
     });
+    // Students see which classes are live from this district-wide list,
+    // so they never need to read other classrooms.
+    const districtId = classroomData?.districtId || userProfile.districtId;
+    if (districtId) {
+      await update(ref(db, `districtOnline/${districtId}/${classId}`), {
+        online,
+        lastSeen: Date.now(),
+        className: classroomData?.className || "Class",
+        classType: classroomData?.classType || "Other"
+      });
+    }
   } catch {
     // No-op for heartbeat failures.
   }
@@ -3915,6 +3914,12 @@ async function sendCommandToEntries(targetEntries, type, extra = {}) {
     ...payloadBase,
     targetStudentId: entry.studentId
   })));
+  // The lock itself is set here, not by the student's extension, so a student can't clear it.
+  if (type === "LOCK_URL" || type === "UNLOCK_URL") {
+    await Promise.all(list.map((entry) => update(ref(db, `classrooms/${entry.classId}/students/${entry.studentId}`), {
+      lockUrl: type === "LOCK_URL" ? LOCKED_SCREEN_URL : null
+    }).catch(() => {})));
+  }
   const who = list.length === 1 ? (list[0].student?.displayName || "student") : `${list.length} students`;
   statusBanner.textContent = `${COMMAND_LABELS[type] || "Sent command to"} ${who}`;
 }
@@ -4116,9 +4121,12 @@ function patchScreenCard(card, entry) {
           <span class="screen-site-title">${esc(active?.title || student.currentUrl || "No active tab yet")}</span>
         </div>
         <div class="screen-chip-row">
+          ${student.hand?.at ? `<span class="screen-chip hand" title="${esc(student.hand.note || "Needs help")}">✋ Hand up</span>` : ""}
+          ${recentBlocked(student) ? `<span class="screen-chip blocked" title="${esc(student.lastBlocked.reason || "")}">Tried ${esc(student.lastBlocked.domain || "a blocked site")}</span>` : ""}
           <span class="screen-chip">${esc(viewingAllClassrooms ? className : (domain || "—"))}</span>
           <span class="screen-chip muted">${tabs.length} tab${tabs.length === 1 ? "" : "s"}</span>
         </div>`);
+  card.classList.toggle("has-hand", Boolean(student.hand?.at));
 }
 
 screensGrid?.addEventListener("click", (event) => {
@@ -4154,6 +4162,12 @@ function renderSessionStats(entries, settings = {}) {
   if (viewingAllClassrooms) {
     mode = "Multi-class";
     modeSub = "viewing several classes";
+  } else if (settings.eyesUp?.on) {
+    mode = "Eyes Up";
+    modeSub = "screens paused";
+  } else if (Number(settings.focusSession?.endsAt) > Date.now()) {
+    mode = "Focus";
+    modeSub = `${(settings.focusSession.sites || []).length} sites · ${formatCountdown(settings.focusSession.endsAt - Date.now())} left`;
   } else if (settings.testModeEnabled) {
     mode = "Test Mode";
     modeSub = `${(settings.testModeAllowedLinks || []).length} allowed links`;
@@ -4571,4 +4585,392 @@ function renderHistoryView(entries) {
     row.querySelector("button").addEventListener("click", () => toggleDomainBlock(domain, item.entry.classId, { source: "history" }));
     historyList.appendChild(row);
   });
+}
+
+
+/* ---------- Class Pulse: Eyes Up, focus sessions, unblock approvals, live alerts ---------- */
+
+const PULSE_BLOCKED_WINDOW_MS = 10 * 60 * 1000;
+const pulseEl = document.getElementById("pulse");
+const eyesUpBtn = document.getElementById("eyes-up-btn");
+const eyesSub = document.getElementById("eyes-sub");
+const eyesCard = document.getElementById("eyes-card");
+const focusCard = document.getElementById("focus-card");
+const focusTitleEl = document.getElementById("focus-title");
+const focusSub = document.getElementById("focus-sub");
+const focusStartBtn = document.getElementById("focus-start-btn");
+const focusAddBtn = document.getElementById("focus-add-btn");
+const focusEndBtn = document.getElementById("focus-end-btn");
+const aiModeSeg = document.getElementById("ai-mode-seg");
+const aiModeSub = document.getElementById("ai-mode-sub");
+const pulseFeedList = document.getElementById("pulse-feed-list");
+const pulseFeedCount = document.getElementById("pulse-feed-count");
+const focusModal = document.getElementById("focus-modal");
+const focusNameInput = document.getElementById("focus-name");
+const focusSitesInput = document.getElementById("focus-sites");
+const focusLengthSeg = document.getElementById("focus-length");
+const focusError = document.getElementById("focus-error");
+
+let pulseClassId = "";
+let pulseRequests = {};
+let pulseUnblocks = {};
+let stopPulseRequestsWatcher = null;
+let stopPulseUnblocksWatcher = null;
+let pulseSettings = {};
+let pulseEntries = [];
+const pulseDismissed = new Set();
+const pulseSeenHands = new Set();
+const pulseSeenRequests = new Set();
+
+function formatCountdown(ms) {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const m = Math.floor(total / 60);
+  const sec = total % 60;
+  return m >= 60 ? `${Math.floor(m / 60)}h ${m % 60}m` : `${m}:${String(sec).padStart(2, "0")}`;
+}
+
+function agoText(at) {
+  const sec = Math.max(0, Math.round((Date.now() - Number(at || 0)) / 1000));
+  if (sec < 45) return "just now";
+  if (sec < 3600) return `${Math.round(sec / 60)}m ago`;
+  if (sec < 86400) return `${Math.round(sec / 3600)}h ago`;
+  return `${Math.round(sec / 86400)}d ago`;
+}
+
+function recentBlocked(student) {
+  const at = Number(student?.lastBlocked?.at || 0);
+  return at && Date.now() - at < PULSE_BLOCKED_WINDOW_MS && !/screen locked/i.test(student.lastBlocked.reason || "");
+}
+
+function pulseDomainKey(domain) {
+  return String(domain || "").replace(/[.#$[\]/]/g, ",");
+}
+
+function watchPulseData(classId) {
+  if (classId === pulseClassId) return;
+  pulseClassId = classId || "";
+  stopPulseRequestsWatcher?.();
+  stopPulseUnblocksWatcher?.();
+  pulseRequests = {};
+  pulseUnblocks = {};
+  if (!pulseClassId) return;
+  let firstRequests = true;
+  stopPulseRequestsWatcher = onValue(ref(db, `unblockRequests/${pulseClassId}`), (snap) => {
+    pulseRequests = snap.val() || {};
+    if (firstRequests) {
+      firstRequests = false;
+      pulseSeenRequests.add("init");
+      Object.keys(pulseRequests).forEach((id) => pulseSeenRequests.add(`request:${id}`));
+    }
+    renderPulseFeed();
+  });
+  stopPulseUnblocksWatcher = onValue(ref(db, `classUnblocks/${pulseClassId}`), (snap) => {
+    pulseUnblocks = snap.val() || {};
+    renderPulseFeed();
+  });
+}
+
+async function updatePulseSettings(patch, message) {
+  if (!pulseClassId) return;
+  try {
+    await update(ref(db, `classrooms/${pulseClassId}/settings`), patch);
+    if (message) statusBanner.textContent = message;
+  } catch (error) {
+    statusBanner.textContent = `Couldn't save: ${error.message}`;
+  }
+}
+
+function renderPulse(entries, settings = {}) {
+  const show = Boolean(!viewingAllClassrooms && classroomData && pulseClassId);
+  pulseEl?.classList.toggle("hidden", !show);
+  if (!show) return;
+  pulseEntries = entries;
+  pulseSettings = settings || {};
+  renderPulseControls();
+  renderPulseFeed();
+}
+
+function renderPulseControls() {
+  const eyes = pulseSettings.eyesUp?.on ? pulseSettings.eyesUp : null;
+  eyesCard.classList.toggle("on", Boolean(eyes));
+  eyesUpBtn.textContent = eyes ? "Release screens" : "Eyes up";
+  eyesUpBtn.classList.toggle("primary", !eyes);
+  eyesSub.textContent = eyes
+    ? `Every screen is paused · ${formatCountdown(Date.now() - Number(eyes.startedAt || Date.now()))}`
+    : "Pause every screen without closing anything";
+
+  const focus = Number(pulseSettings.focusSession?.endsAt) > Date.now() ? pulseSettings.focusSession : null;
+  focusCard.classList.toggle("on", Boolean(focus));
+  focusTitleEl.textContent = focus ? focus.title || "Focus session" : "Focus session";
+  focusSub.textContent = focus
+    ? `${formatCountdown(focus.endsAt - Date.now())} left · ${(focus.sites || []).slice(0, 3).join(", ")}${(focus.sites || []).length > 3 ? "…" : ""}`
+    : "Only your sites, for a set time";
+  focusStartBtn.classList.toggle("hidden", Boolean(focus));
+  focusAddBtn.classList.toggle("hidden", !focus);
+  focusEndBtn.classList.toggle("hidden", !focus);
+
+  const mode = ["auto", "teacher", "off"].includes(pulseSettings.aiUnblockMode) ? pulseSettings.aiUnblockMode : "auto";
+  aiModeSeg.querySelectorAll("[data-ai-mode]").forEach((btn) => btn.classList.toggle("active", btn.dataset.aiMode === mode));
+  aiModeSub.textContent = {
+    auto: "The AI reviews each request and decides",
+    teacher: "The AI screens requests; you approve them",
+    off: "Students can't request unblocks"
+  }[mode];
+}
+
+function pulseItems() {
+  const items = [];
+  const studentsById = new Map(pulseEntries.map((entry) => [entry.studentId, entry]));
+
+  pulseEntries.forEach((entry) => {
+    const { student, studentId } = entry;
+    const name = student.displayName || "Student";
+    if (student.hand?.at) {
+      items.push({
+        id: `hand:${studentId}:${student.hand.at}`, kind: "hand", at: student.hand.at, priority: 0,
+        title: `${name} raised their hand`,
+        body: student.hand.note || "",
+        actions: [["message", "Reply"], ["lower", "Lower hand"]],
+        entry
+      });
+    }
+    if (recentBlocked(student)) {
+      items.push({
+        id: `blocked:${studentId}:${student.lastBlocked.at}`, kind: "blocked", at: student.lastBlocked.at, priority: 2,
+        title: `${name} tried to open ${student.lastBlocked.domain || "a blocked site"}`,
+        body: `${student.lastBlocked.reason || "Blocked"}${student.blockedToday?.count > 1 ? ` · ${student.blockedToday.count} blocked today` : ""}`,
+        actions: [["message", "Message"], ["lock", "Lock screen"], ["dismiss", "Dismiss"]],
+        entry
+      });
+    }
+  });
+
+  Object.entries(pulseRequests).forEach(([requestId, request]) => {
+    if (request?.status !== "pending") return;
+    items.push({
+      id: `request:${requestId}`, kind: "request", at: request.createdAt, priority: 1,
+      title: `${request.studentName || "A student"} wants ${request.domain}`,
+      body: `AI recommends yes: ${request.aiSummary || "school reason given"}${request.studentReason ? ` · “${request.studentReason}”` : ""}${request.proofImages ? ` · ${request.proofImages} proof image${request.proofImages === 1 ? "" : "s"}` : ""}`,
+      actions: [["approve", "Approve"], ["deny", "Deny"]],
+      requestId, request
+    });
+  });
+
+  Object.entries(pulseUnblocks).forEach(([unblockId, grant]) => {
+    if (!(Number(grant?.expiresAt) > Date.now())) return;
+    const entry = [...studentsById.values()].find((e) => e.student?.displayName === grant.studentName);
+    items.push({
+      id: `unblock:${unblockId}`, kind: "unblock", at: grant.grantedAt, priority: 3,
+      title: `${grant.domain} is unblocked for ${grant.studentName || "a student"}`,
+      body: `${grant.grantedBy === "teacher" ? "You approved it" : "Approved by the AI"} · until ${new Date(grant.expiresAt).toLocaleDateString([], { month: "short", day: "numeric" })}${grant.summary ? ` · ${grant.summary}` : ""}`,
+      actions: [["revoke", "Revoke"]],
+      unblockId, grant, entry
+    });
+  });
+
+  return items
+    .filter((item) => !pulseDismissed.has(item.id))
+    .sort((a, b) => a.priority - b.priority || Number(b.at || 0) - Number(a.at || 0));
+}
+
+function renderPulseFeed() {
+  if (!pulseFeedList || pulseEl?.classList.contains("hidden")) return;
+  const items = pulseItems();
+  pulseFeedList.__items = new Map(items.map((item) => [item.id, item]));
+
+  // Ping the teacher when something new needs them.
+  items.forEach((item) => {
+    if (item.kind === "hand" && !pulseSeenHands.has(item.id)) {
+      if (pulseSeenHands.size) showToast(`✋ ${item.title}`, "info");
+      pulseSeenHands.add(item.id);
+    }
+    if (item.kind === "request" && !pulseSeenRequests.has(item.id)) {
+      if (pulseSeenRequests.size) showToast(`New unblock request: ${item.title}`, "info");
+      pulseSeenRequests.add(item.id);
+    }
+  });
+  if (!pulseSeenHands.size) pulseSeenHands.add("init");
+  if (!pulseSeenRequests.size) pulseSeenRequests.add("init");
+
+  const urgent = items.filter((item) => item.kind === "hand" || item.kind === "request").length;
+  pulseFeedCount.classList.toggle("hidden", !urgent);
+  pulseFeedCount.textContent = urgent ? String(urgent) : "";
+
+  const html = items.length
+    ? items.slice(0, 30).map((item) => `
+      <div class="pulse-item kind-${item.kind}" data-item="${esc(item.id)}">
+        <span class="pulse-item-ico">${{ hand: "✋", request: "🔓", blocked: "⛔", unblock: "✅" }[item.kind]}</span>
+        <div class="pulse-item-text">
+          <strong>${esc(item.title)}</strong>
+          ${item.body ? `<span>${esc(item.body)}</span>` : ""}
+        </div>
+        <span class="pulse-item-time">${esc(agoText(item.at))}</span>
+        <div class="pulse-item-actions">
+          ${item.actions.map(([act, label], i) => `<button class="btn${(act === "approve" || (item.kind === "hand" && i === 0)) ? " primary" : ""}" type="button" data-pulse-act="${act}">${esc(label)}</button>`).join("")}
+        </div>
+      </div>`).join("")
+    : '<div class="pulse-empty">All quiet. Raised hands, unblock requests and blocked sites show up here the moment they happen.</div>';
+  if (pulseFeedList.__html !== html) {
+    pulseFeedList.__html = html;
+    pulseFeedList.innerHTML = html;
+  }
+}
+
+async function approveRequest(item) {
+  const { request, requestId } = item;
+  const now = Date.now();
+  const days = Number(request.unblockDays) || 7;
+  const expiresAt = now + days * 86400000;
+  const key = pulseDomainKey(request.domain);
+  const teacherName = userProfile?.displayName || currentUser?.displayName || "Teacher";
+  await update(ref(db), {
+    [`aiUnblocks/${request.districtId}/${request.studentAccountId}/${key}`]: {
+      domain: request.domain, url: request.url || "", category: request.category || "", grantedAt: now, expiresAt,
+      summary: request.aiSummary || "", approvedBy: teacherName
+    },
+    [`classUnblocks/${pulseClassId}/${request.studentAccountId}_${key}`]: {
+      domain: request.domain, category: request.category || "", studentAccountId: request.studentAccountId,
+      studentName: request.studentName || "Student", districtId: request.districtId, grantedAt: now, expiresAt,
+      grantedBy: "teacher", summary: request.aiSummary || ""
+    },
+    [`unblockRequests/${pulseClassId}/${requestId}/status`]: "approved",
+    [`unblockRequests/${pulseClassId}/${requestId}/decidedAt`]: now,
+    [`unblockRequests/${pulseClassId}/${requestId}/decidedBy`]: teacherName
+  });
+  await push(ref(db, `districtLogs/${request.districtId}`), {
+    action: "teacher_unblock", domain: request.domain, url: request.url || "", category: request.category || "",
+    createdAt: now, expiresAt, studentAccountId: request.studentAccountId, studentName: request.studentName || "Student",
+    classId: pulseClassId, districtId: request.districtId, studentReason: request.studentReason || "",
+    aiSummary: request.aiSummary || "", teacherName
+  }).catch(() => {});
+  statusBanner.textContent = `Unblocked ${request.domain} for ${request.studentName || "the student"}`;
+}
+
+async function denyRequest(item) {
+  const note = await askText({ title: `Say no to ${item.request.domain}?`, help: "Optional: tell the student why. Leave it empty to just say no.", placeholder: "Use the library database instead.", okLabel: "Deny" });
+  const now = Date.now();
+  const teacherName = userProfile?.displayName || currentUser?.displayName || "Teacher";
+  await update(ref(db, `unblockRequests/${pulseClassId}/${item.requestId}`), { status: "denied", teacherNote: note || "", decidedAt: now, decidedBy: teacherName });
+  await push(ref(db, `districtLogs/${item.request.districtId}`), {
+    action: "teacher_unblock_denied", domain: item.request.domain, createdAt: now, studentAccountId: item.request.studentAccountId,
+    studentName: item.request.studentName || "Student", classId: pulseClassId, districtId: item.request.districtId,
+    studentReason: item.request.studentReason || "", aiSummary: note || "", teacherName
+  }).catch(() => {});
+  statusBanner.textContent = `Denied ${item.request.domain} for ${item.request.studentName || "the student"}`;
+}
+
+async function revokeUnblock(item) {
+  const { grant, unblockId } = item;
+  if (!window.confirm(`Block ${grant.domain} again for ${grant.studentName || "this student"}?`)) return;
+  await update(ref(db), {
+    [`aiUnblocks/${grant.districtId}/${grant.studentAccountId}/${pulseDomainKey(grant.domain)}`]: null,
+    [`classUnblocks/${pulseClassId}/${unblockId}`]: null
+  });
+  await push(ref(db, `districtLogs/${grant.districtId}`), {
+    action: "teacher_unblock_revoked", domain: grant.domain, createdAt: Date.now(), studentAccountId: grant.studentAccountId,
+    studentName: grant.studentName || "Student", classId: pulseClassId, districtId: grant.districtId,
+    teacherName: userProfile?.displayName || currentUser?.displayName || "Teacher"
+  }).catch(() => {});
+  statusBanner.textContent = `Removed the unblock for ${grant.domain}`;
+}
+
+pulseFeedList?.addEventListener("click", async (event) => {
+  const btn = event.target.closest("[data-pulse-act]");
+  const row = event.target.closest("[data-item]");
+  if (!btn || !row) return;
+  const item = pulseFeedList.__items?.get(row.dataset.item);
+  if (!item) return;
+  const act = btn.dataset.pulseAct;
+  btn.disabled = true;
+  try {
+    if (act === "message" && item.entry) await runInteractiveCommand([item.entry], "SEND_MESSAGE");
+    if (act === "lock" && item.entry) await sendCommandToEntries([item.entry], "LOCK_URL");
+    if (act === "lower" && item.entry) {
+      await update(ref(db, `classrooms/${item.entry.classId}/students/${item.entry.studentId}`), { hand: null });
+      statusBanner.textContent = `Lowered ${item.entry.student?.displayName || "the student"}'s hand`;
+    }
+    if (act === "dismiss") { pulseDismissed.add(item.id); renderPulseFeed(); }
+    if (act === "approve") await approveRequest(item);
+    if (act === "deny") await denyRequest(item);
+    if (act === "revoke") await revokeUnblock(item);
+  } catch (error) {
+    statusBanner.textContent = `Couldn't do that: ${error.message}`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+eyesUpBtn?.addEventListener("click", () => {
+  const on = Boolean(pulseSettings.eyesUp?.on);
+  updatePulseSettings(
+    { eyesUp: on ? null : { on: true, message: "Eyes up front, please.", startedAt: Date.now() } },
+    on ? "Released every screen" : "Eyes Up: every screen is paused"
+  );
+});
+
+aiModeSeg?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-ai-mode]");
+  if (!btn) return;
+  const labels = { auto: "AI now decides unblock requests", teacher: "You now approve every unblock request", off: "Unblock requests turned off" };
+  updatePulseSettings({ aiUnblockMode: btn.dataset.aiMode }, labels[btn.dataset.aiMode]);
+});
+
+let focusMinutes = 20;
+focusLengthSeg?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-min]");
+  if (!btn) return;
+  focusMinutes = Number(btn.dataset.min);
+  focusLengthSeg.querySelectorAll(".seg-btn").forEach((b) => b.classList.toggle("active", b === btn));
+});
+
+focusStartBtn?.addEventListener("click", () => {
+  const last = pulseSettings.focusSession || {};
+  focusNameInput.value = last.title || "";
+  focusSitesInput.value = (last.sites || pulseSettings.onlyAllowedSites || []).join("\n");
+  focusError.textContent = "";
+  focusModal.classList.remove("hidden");
+  setTimeout(() => focusNameInput.focus(), 30);
+});
+document.getElementById("focus-cancel")?.addEventListener("click", () => focusModal.classList.add("hidden"));
+document.getElementById("focus-go")?.addEventListener("click", async () => {
+  const sites = Array.from(new Set(focusSitesInput.value.split(/[\n,]+/).map((line) => {
+    const raw = line.trim().toLowerCase();
+    if (!raw) return "";
+    try { return new URL(/^[a-z]+:\/\//.test(raw) ? raw : `https://${raw}`).hostname.replace(/^www\./, ""); } catch { return ""; }
+  }).filter(Boolean)));
+  if (!sites.length) {
+    focusError.textContent = "Add at least one site, like newsela.com.";
+    return;
+  }
+  const now = Date.now();
+  await updatePulseSettings({
+    focusSession: { title: focusNameInput.value.trim().slice(0, 80) || "Focus session", sites, startedAt: now, endsAt: now + focusMinutes * 60000 }
+  }, `Focus session started for ${focusMinutes} minutes`);
+  focusModal.classList.add("hidden");
+});
+focusAddBtn?.addEventListener("click", () => {
+  const focus = pulseSettings.focusSession;
+  if (!focus) return;
+  updatePulseSettings({ "focusSession/endsAt": Math.max(Date.now(), Number(focus.endsAt)) + 5 * 60000 }, "Added 5 minutes to the focus session");
+});
+focusEndBtn?.addEventListener("click", () => updatePulseSettings({ focusSession: null }, "Focus session ended"));
+
+// Keep countdowns and "2m ago" labels moving between database updates.
+setInterval(() => {
+  if (!pulseEl || pulseEl.classList.contains("hidden")) return;
+  renderPulseControls();
+  renderPulseFeed();
+}, 1000);
+
+// ---------- Database scoping ----------
+
+function isSuperAdminContext() {
+  return adminContext?.role === "super_admin";
+}
+
+// Everyone but the super admin reads lists filtered to their own district,
+// the only way the database rules allow.
+function districtScopedRef(path) {
+  if (isSuperAdminContext()) return ref(db, path);
+  return query(ref(db, path), orderByChild("districtId"), equalTo(adminContext?.districtId || "_none"));
 }

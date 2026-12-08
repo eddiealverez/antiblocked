@@ -65,6 +65,8 @@ async function loadInvite() {
 
   inviteHeadline.textContent = `You were invited to ${invite.districtName || "a district"} as ${invite.role === "admin" ? "District Administrator" : "Teacher"}.`;
   inviteEmail.value = invite.email || "";
+  // The database only accepts the invite for the address it was sent to.
+  inviteEmail.disabled = Boolean(invite.email);
   inviteTeacherFields.classList.add("hidden");
   inviteAdminFields.classList.toggle("hidden", invite.role !== "admin");
   if (invite.role === "teacher") {
@@ -96,6 +98,7 @@ async function acceptInvite() {
         approved: true,
         districtId: invite.districtId,
         districtName: invite.districtName || "District",
+        inviteToken: token,
         updatedAt: Date.now()
       });
 
@@ -122,6 +125,7 @@ async function acceptInvite() {
       approved: true,
       districtId: invite.districtId,
       districtName: invite.districtName || "District",
+      inviteToken: token,
       updatedAt: Date.now()
     });
 
@@ -177,6 +181,7 @@ async function acceptInvite() {
       approved: true,
       districtId: invite.districtId,
       districtName: invite.districtName || "District",
+      inviteToken: token,
       updatedAt: Date.now()
     });
 

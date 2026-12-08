@@ -10,7 +10,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./styles.css?v=20260916d">
-  <link rel="stylesheet" href="./dashboard.css?v=20261208a">
+  <link rel="stylesheet" href="./dashboard.css?v=20261208b">
   <link rel="stylesheet" href="./landing.css?v=20261204a">
 </head>
 <body>
@@ -340,6 +340,48 @@
             <div class="stat-card"><span class="stat-label">Locked</span><strong id="stat-locked">0</strong><span class="stat-sub">devices locked</span></div>
             <div class="stat-card"><span class="stat-label">Mode</span><strong id="stat-mode">Standard</strong><span class="stat-sub" id="stat-mode-sub">normal blocking</span></div>
           </div>
+
+          <section id="pulse" class="pulse hidden" aria-label="Class controls">
+            <div class="pulse-controls">
+              <div class="pulse-card" id="eyes-card">
+                <div class="pulse-card-top">
+                  <span class="pulse-ico eyes"><svg class="ico"><use href="#i-eye"/></svg></span>
+                  <div><strong>Eyes Up</strong><span id="eyes-sub">Pause every screen without closing anything</span></div>
+                </div>
+                <button id="eyes-up-btn" class="btn primary" type="button">Eyes up</button>
+              </div>
+              <div class="pulse-card" id="focus-card">
+                <div class="pulse-card-top">
+                  <span class="pulse-ico focus"><svg class="ico"><use href="#i-shield"/></svg></span>
+                  <div><strong id="focus-title">Focus session</strong><span id="focus-sub">Only your sites, for a set time</span></div>
+                </div>
+                <div class="pulse-card-actions">
+                  <button id="focus-start-btn" class="btn" type="button">Start</button>
+                  <button id="focus-add-btn" class="btn hidden" type="button">+5 min</button>
+                  <button id="focus-end-btn" class="btn hidden" type="button">End</button>
+                </div>
+              </div>
+              <div class="pulse-card" id="ai-mode-card">
+                <div class="pulse-card-top">
+                  <span class="pulse-ico ai"><svg class="ico"><use href="#i-sparkle"/></svg></span>
+                  <div><strong>Unblock requests</strong><span id="ai-mode-sub">The AI reviews and decides</span></div>
+                </div>
+                <div class="seg small" id="ai-mode-seg" role="radiogroup" aria-label="Who decides unblock requests">
+                  <button class="seg-btn" type="button" data-ai-mode="auto">AI decides</button>
+                  <button class="seg-btn" type="button" data-ai-mode="teacher">I approve</button>
+                  <button class="seg-btn" type="button" data-ai-mode="off">Off</button>
+                </div>
+              </div>
+            </div>
+            <div class="pulse-feed">
+              <div class="pulse-feed-head">
+                <strong>Live alerts</strong>
+                <span id="pulse-feed-count" class="nav-badge hidden"></span>
+                <span class="pulse-feed-hint">Hands, unblock requests and blocked sites, as they happen</span>
+              </div>
+              <div id="pulse-feed-list" class="pulse-feed-list"></div>
+            </div>
+          </section>
 
           <div class="toolbar">
             <div class="seg" id="screens-filter">
@@ -1059,8 +1101,32 @@
     </div>
   </div>
 
+  <div id="focus-modal" class="modal hidden">
+    <div class="modal-content">
+      <h3>Start a focus session</h3>
+      <p class="form-help">Students can only open these sites (plus Google Docs, Drive and Classroom) until the timer runs out. It ends on its own, even if you close this page.</p>
+      <label for="focus-name">Name</label>
+      <input id="focus-name" type="text" placeholder="Chapter 4 reading" maxlength="80">
+      <label for="focus-sites">Sites, one per line</label>
+      <textarea id="focus-sites" rows="4" placeholder="newsela.com&#10;docs.google.com"></textarea>
+      <label>Length</label>
+      <div class="seg small" id="focus-length">
+        <button class="seg-btn" type="button" data-min="10">10 min</button>
+        <button class="seg-btn active" type="button" data-min="20">20 min</button>
+        <button class="seg-btn" type="button" data-min="30">30 min</button>
+        <button class="seg-btn" type="button" data-min="45">45 min</button>
+        <button class="seg-btn" type="button" data-min="60">1 hour</button>
+      </div>
+      <p id="focus-error" class="form-help focus-error"></p>
+      <div class="row-between">
+        <button id="focus-cancel" class="btn" type="button">Cancel</button>
+        <button id="focus-go" class="btn primary" type="button">Start session</button>
+      </div>
+    </div>
+  </div>
+
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=20261208a"></script>
+  <script type="module" src="./app.js?v=20261208b"></script>
 </body>
 </html>

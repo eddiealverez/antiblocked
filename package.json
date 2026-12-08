@@ -2,9 +2,12 @@
   "name": "antiblocked-web",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "dev:api": "node server/dev-server.js",
-    "test": "node --test server/test/core.test.js server/test/billing.test.js"
+    "test": "node --test server/test/core.test.js server/test/billing.test.js",
+    "test:rules": "cd .. && node scripts/build-rules.mjs && firebase emulators:exec --only database --project demo-antiblocked \"node --test scripts/rules.test.mjs\""
   }
 }
