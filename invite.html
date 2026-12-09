@@ -6,42 +6,74 @@
   <title>District Invite · AntiBlocked</title>
   <link rel="icon" type="image/png" href="./assets/favicon.png">
   <link rel="apple-touch-icon" href="./assets/logo-full.png">
-  <link rel="stylesheet" href="./styles.css?v=20260920a">
+  <link rel="stylesheet" href="./page.css?v=20261209a">
 </head>
-<body class="contact-sales-body">
-  <main class="contact-sales-shell subscription-shell">
-    <img src="./assets/logo.png" alt="AntiBlocked logo" class="contact-sales-logo">
-    <h1>District Invitation</h1>
-    <p id="invite-headline">Loading invitation…</p>
+<body class="pg">
+  <header class="pg-topbar">
+    <a class="pg-brand" href="./index.html"><img src="./assets/logo.png" alt="AntiBlocked"><span>Invitation</span></a>
+    <a class="pg-btn ghost" href="./index.html">Already have an account? Sign in</a>
+  </header>
 
-    <section class="card subscription-card" id="invite-form-card">
-      <label>Email</label>
-      <input id="invite-email" type="email" placeholder="you@school.edu">
-      <label>Password</label>
-      <input id="invite-password" type="password" placeholder="Create password">
+  <main class="pg-main narrow">
+    <p class="pg-eyebrow">District invitation</p>
+    <h1 id="invite-title">Join your district</h1>
+    <p id="invite-headline" class="pg-sub">Loading invitation…</p>
+    <div id="invite-chips" class="pg-chips hidden" style="margin:-12px 0 20px">
+      <span class="pg-chip brand" id="invite-role-chip"></span>
+      <span class="pg-chip" id="invite-district-chip"><svg class="ico" viewBox="0 0 24 24"><path d="M3 21h18M5 21V9l7-5 7 5v12M10 21v-5h4v5"/></svg><span></span></span>
+    </div>
 
-      <div id="invite-teacher-fields" class="hidden">
-        <label>Your name</label>
-        <input id="invite-teacher-name" type="text" placeholder="Alex Smith">
-        <label>Classroom name</label>
-        <input id="invite-class-name" type="text" placeholder="Algebra 1 - Period 2">
-        <label>Subject</label>
-        <input id="invite-class-subject" type="text" placeholder="Math">
+    <section class="pg-card" id="invite-form-card">
+      <div id="invite-steps" class="pg-steps hidden">
+        <div class="pg-step on" id="invite-step-1"><b>1</b>Your account</div>
+        <div class="pg-step" id="invite-step-2"><b>2</b>Your first class</div>
+      </div>
+
+      <div id="invite-account-fields">
+        <div class="pg-card-head">
+          <span class="pg-tile"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg></span>
+          <div><h2>Create your account</h2><p>You'll use this email and password to sign in.</p></div>
+        </div>
+        <label for="invite-email">Email</label>
+        <input id="invite-email" type="email" placeholder="you@school.edu" autocomplete="email">
+        <label for="invite-password">Password</label>
+        <input id="invite-password" type="password" placeholder="Create a password" autocomplete="new-password">
       </div>
 
       <div id="invite-admin-fields" class="hidden">
-        <label>First name</label>
-        <input id="invite-first-name" type="text" placeholder="First name">
-        <label>Last name</label>
-        <input id="invite-last-name" type="text" placeholder="Last name">
+        <div class="pg-row">
+          <div><label for="invite-first-name">First name</label><input id="invite-first-name" type="text" placeholder="First name" autocomplete="given-name"></div>
+          <div><label for="invite-last-name">Last name</label><input id="invite-last-name" type="text" placeholder="Last name" autocomplete="family-name"></div>
+        </div>
       </div>
 
-      <button id="accept-invite-btn" class="btn primary" type="button">Create account</button>
+      <div id="invite-teacher-fields" class="hidden">
+        <div class="pg-card-head">
+          <span class="pg-tile blue"><svg class="ico" viewBox="0 0 24 24"><path d="M3 6.5l9-3.5 9 3.5-9 3.5z"/><path d="M7 8.5V14c0 1.7 2.2 3 5 3s5-1.3 5-3V8.5"/></svg></span>
+          <div><h2>Set up your first class</h2><p>You can add more classes from your dashboard later.</p></div>
+        </div>
+        <label for="invite-teacher-name">Your name</label>
+        <input id="invite-teacher-name" type="text" placeholder="Alex Smith" autocomplete="name">
+        <div class="pg-row">
+          <div><label for="invite-class-name">Class name</label><input id="invite-class-name" type="text" placeholder="Algebra 1 · Period 2"></div>
+          <div><label for="invite-class-subject">Subject</label><input id="invite-class-subject" type="text" placeholder="Math"></div>
+        </div>
+      </div>
+
+      <button id="accept-invite-btn" class="pg-btn primary block" type="button">Create account</button>
+      <p id="invite-status" class="pg-status"></p>
     </section>
 
-    <p id="invite-status" class="form-help"></p>
+    <section class="pg-card pg-empty hidden" id="invite-problem">
+      <span class="pg-tile"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5v.01"/></svg></span>
+      <h2 id="invite-problem-title">This invite can't be used</h2>
+      <p>Ask your district admin to send you a new invite link.</p>
+      <a class="pg-btn" href="./index.html">Go to AntiBlocked</a>
+    </section>
+
+    <p class="pg-foot">Students don't need an account: they join from the AntiBlocked extension.</p>
   </main>
 
-  <script type="module" src="./invite.js"></script>
+  <script type="module" src="./invite.js?v=20261209a"></script>
 </body>
 </html>

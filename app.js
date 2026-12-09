@@ -28,6 +28,7 @@ import { createEngage } from "./engage/index.js";
 import { initDistrictFinder, rememberDistrict, forgetDistrict } from "./district-finder.js";
 import { createSchools } from "./schools.js";
 import { createDistrictSettings, helpHtml } from "./district-settings.js";
+import { createCoTeachers, watchCoClasses, listSelfAsTeacher, listDistrictTeachers } from "./co-teachers.js";
 import { emoji } from "./ab-emoji.js";
 
 // Render caches for the live views (see renderScreensGrid / renderClassroomViews).
@@ -49,9 +50,21 @@ let engage = { setClass() {}, setRoster() {}, onTab() {}, openChat() {} };
 // Schools (admins): created the same way.
 let schools = { setDistrict() {}, setPeople() {} };
 let districtSettings = { setDistrict() {} };
+// Co-teachers panel on the Students page.
+let coTeachersUi = { setClass() {} };
 queueMicrotask(() => {
   engage = createEngage({ db, toast: showToast, askText, getUid: () => currentUser?.uid, getTeacherName: () => userProfile?.displayName || "" });
   schools = createSchools({ db, root: document.getElementById("schools-root"), toast: showToast, askText });
+  coTeachersUi = createCoTeachers({
+    db,
+    root: document.getElementById("co-teachers-root"),
+    toast: showToast,
+    getUid: () => currentUser?.uid,
+    getProfile: () => userProfile,
+    onLeaving: async () => { await stopTeacherHeartbeat(); },
+    // Left a co-taught class: back to the class picker.
+    onLeft: () => { classRefPath = ""; classroomData = null; coTeachersUi.setClass("", null); showClassPicker(); }
+  });
   districtSettings = createDistrictSettings({ db, root: document.getElementById("district-settings-root"), toast: showToast, getUid: () => currentUser?.uid, onSaved: onDistrictProfileSaved });
 });
 
@@ -625,8 +638,19 @@ cancelClassCreateBtn.addEventListener("click", () => {
 });
 createClassBtn.addEventListener("click", createClassFromPicker);
 openAddStudentsBtn.addEventListener("click", () => {
+  addStudentsList.innerHTML = "";
+  const search = document.getElementById("add-students-search");
+  search.value = "";
   renderAddStudentsPicker();
   addStudentsModal.classList.remove("hidden");
+  setTimeout(() => search.focus(), 30);
+});
+document.getElementById("add-students-search").addEventListener("input", renderAddStudentsPicker);
+document.getElementById("class-students-search").addEventListener("input", renderClassStudentsPicker);
+addStudentsList.addEventListener("change", updateAddStudentsCount);
+document.getElementById("add-students-all").addEventListener("change", (event) => {
+  addStudentsList.querySelectorAll("input[type=checkbox]").forEach((box) => { box.checked = event.target.checked; });
+  updateAddStudentsCount();
 });
 cancelAddStudentsBtn.addEventListener("click", () => {
   addStudentsModal.classList.add("hidden");
@@ -860,6 +884,7 @@ async function mountUserFlow(user) {
     watchPendingStudents();
     watchTeacherClasses();
     watchTeacherDistrict();
+    listSelfAsTeacher(db, currentUser.uid, userProfile);
 
     if (viewingAllClassrooms && allClassroomSelection.size) {
       classRefPath = "";
@@ -1056,6 +1081,7 @@ async function mountAdminPanel(profile) {
   stopUsersWatcher = onValue(districtScopedRef("users"), (snapshot) => {
     usersCache = snapshot.val() || {};
     schools.setPeople(usersCache);
+    listTeachersOnce();
     renderAdminStats();
     renderDistrictInsights();
     renderSuperAdminConsole();
@@ -2546,6 +2572,7 @@ function watchClassroom() {
   }
   stopClassroomWatcher = onValue(ref(db, classRefPath), (snapshot) => {
     classroomData = snapshot.val();
+    coTeachersUi.setClass(classRefPath.split("/").pop(), classroomData ? { ...classroomData, classId: classRefPath.split("/").pop() } : null);
     renderClassroomViews();
   });
   watchPulseData(classRefPath.split("/").pop());
@@ -2797,14 +2824,24 @@ function watchTeacherClasses() {
     stopTeacherClassesWatcher();
     stopTeacherClassesWatcher = null;
   }
-  const ownClasses = query(ref(db, "classrooms"), orderByChild("teacherId"), equalTo(currentUser.uid));
-  stopTeacherClassesWatcher = onValue(ownClasses, (snapshot) => {
-    const all = snapshot.val() || {};
-    teacherClassesCache = Object.values(all).filter((room) => room.teacherId === currentUser.uid);
+  // Classes this teacher owns, plus classes another teacher added them to.
+  let ownRooms = [];
+  let coRooms = [];
+  const merge = () => {
+    const ownIds = new Set(ownRooms.map((room) => room.classId));
+    teacherClassesCache = [...ownRooms, ...coRooms.filter((room) => !ownIds.has(room.classId))];
     renderClassPicker();
     renderCurrentViewLabel();
     if (viewingAllClassrooms) renderClassroomViews();
+  };
+  const ownClasses = query(ref(db, "classrooms"), orderByChild("teacherId"), equalTo(currentUser.uid));
+  const stopOwn = onValue(ownClasses, (snapshot) => {
+    const all = snapshot.val() || {};
+    ownRooms = Object.values(all).filter((room) => room.teacherId === currentUser.uid);
+    merge();
   });
+  const stopCo = watchCoClasses(db, currentUser.uid, (rooms) => { coRooms = rooms; merge(); });
+  stopTeacherClassesWatcher = () => { stopOwn(); stopCo(); };
 }
 
 function showClassPicker() {
@@ -2846,7 +2883,7 @@ function renderClassPicker() {
     head.className = "class-card-head";
 
     const title = document.createElement("div");
-    title.innerHTML = `<strong>${room.className || room.classType || "Class"}</strong>`;
+    title.innerHTML = `<strong>${sanitizeText(room.className || room.classType || "Class")}</strong>${room.coTeaching ? `<span class="class-card-co">Co-teaching · ${sanitizeText(room.teacherName || "another teacher")}</span>` : ""}`;
 
     const checkbox = document.createElement("input");
     checkbox.className = "class-card-checkbox";
@@ -2980,6 +3017,7 @@ function openAllClassroomsView() {
   classRefPath = "";
   classroomData = null;
   engage.setClass("");
+  coTeachersUi.setClass("", null);
   if (stopClassroomWatcher) {
     stopClassroomWatcher();
     stopClassroomWatcher = null;
@@ -2992,25 +3030,7 @@ function openAllClassroomsView() {
 }
 
 function renderClassStudentsPicker() {
-  classStudentsList.innerHTML = "";
-  const studentPool = { ...(districtStudentsCache || {}), ...(pendingStudentsCache || {}) };
-  const entries = Object.entries(studentPool).filter(([, data]) => {
-    return !data?.assignedClassId || data?.status === "pending" || data?.status === "removed";
-  });
-  if (!entries.length) {
-    classStudentsList.innerHTML = "<div class=\"class-student-row\">No pending students.</div>";
-    return;
-  }
-
-  entries.forEach(([pendingId, pending]) => {
-    const row = document.createElement("label");
-    row.className = "class-student-row";
-    row.innerHTML = `
-      <span>${pending.displayName || "Student"} (${pending.email || "No email"})</span>
-      <input type="checkbox" value="${pendingId}">
-    `;
-    classStudentsList.appendChild(row);
-  });
+  renderStudentPicker(classStudentsList, document.getElementById("class-students-search"));
 }
 
 async function createClassFromPicker() {
@@ -3563,6 +3583,7 @@ function cleanupAllWatchers() {
     stopClassroomWatcher = null;
   }
   engage.setClass("");
+  coTeachersUi.setClass("", null);
   cleanupAdminWatchers();
   stopTeacherHeartbeat();
   if (stopPendingStudentsWatcher) {
@@ -3644,8 +3665,9 @@ function stopTeacherHeartbeat() {
   const classId = heartbeatClassId || userProfile?.activeClassId || userProfile?.classId;
   heartbeatClassId = null;
   if (userProfile?.role === "teacher" && classId) {
-    setTeacherOnlineStatus(false, classId);
+    return setTeacherOnlineStatus(false, classId);
   }
+  return Promise.resolve();
 }
 
 const disconnectArmed = new Set();
@@ -3757,26 +3779,56 @@ function sanitizeText(value) {
     .replaceAll("'", "&#39;");
 }
 
-function renderAddStudentsPicker() {
-  addStudentsList.innerHTML = "";
-  const studentPool = { ...(districtStudentsCache || {}), ...(pendingStudentsCache || {}) };
-  const entries = Object.entries(studentPool).filter(([, data]) => {
-    return !data?.assignedClassId || data?.status === "pending" || data?.status === "removed";
-  });
-  if (!entries.length) {
-    addStudentsList.innerHTML = "<div class=\"class-student-row\">No district students waiting.</div>";
+// Every student in the district, except ones already in `classId`, filtered by
+// the search box. Checked boxes survive re-filtering.
+function renderStudentPicker(listEl, searchEl, classId = "") {
+  const checked = new Set([...listEl.querySelectorAll("input[type=checkbox]:checked")].map((input) => input.value));
+  const pool = { ...(districtStudentsCache || {}), ...(pendingStudentsCache || {}) };
+  const inClass = classId ? (classroomsCache?.[classId]?.students || (classRefPath === `classrooms/${classId}` ? classroomData?.students : null) || {}) : {};
+  const classNameOf = (id) => {
+    const room = classroomsCache?.[id] || (Array.isArray(teacherClassesCache) ? teacherClassesCache.find((r) => r.classId === id) : null);
+    return room?.className || room?.classType || "";
+  };
+  const q = String(searchEl?.value || "").trim().toLowerCase();
+  const all = Object.entries(pool)
+    .filter(([id, s]) => s && s.status !== "denied" && !inClass[id]?.active)
+    .sort((a, b) => String(a[1].displayName || a[1].email || "").localeCompare(String(b[1].displayName || b[1].email || "")));
+  const shown = all.filter(([, s]) => !q || `${s.displayName || ""} ${s.email || ""}`.toLowerCase().includes(q));
+  listEl.innerHTML = "";
+  if (!all.length) {
+    listEl.innerHTML = `<div class="sp-empty">${classId ? "Every student in your district is already in this class." : "No students in your district yet. Students appear here once they sign in to the AntiBlocked extension."}</div>`;
     return;
   }
-
-  entries.forEach(([pendingId, pending]) => {
+  if (!shown.length) {
+    listEl.innerHTML = `<div class="sp-empty">No students match “${sanitizeText(q)}”.</div>`;
+    return;
+  }
+  shown.forEach(([id, s]) => {
+    const inAClass = s.status === "assigned" && s.assignedClassId;
+    const where = inAClass ? (classNameOf(s.assignedClassId) || "another class") : "";
     const row = document.createElement("label");
-    row.className = "class-student-row";
+    row.className = "class-student-row sp-row";
     row.innerHTML = `
-      <span>${pending.displayName || "Student"} (${pending.email || "No email"})</span>
-      <input type="checkbox" value="${pendingId}">
-    `;
-    addStudentsList.appendChild(row);
+      <input type="checkbox" value="${sanitizeText(id)}"${checked.has(id) ? " checked" : ""}>
+      <span class="sp-avatar">${sanitizeText(String(s.displayName || s.email || "S").trim().charAt(0).toUpperCase())}</span>
+      <span class="sp-main"><strong>${sanitizeText(s.displayName || "Student")}</strong><small>${sanitizeText(s.email || "No email")}</small></span>
+      <span class="sp-tag${where ? "" : " new"}">${where ? `In ${sanitizeText(where)}` : "No class yet"}</span>`;
+    listEl.appendChild(row);
   });
+}
+
+function renderAddStudentsPicker() {
+  const classId = classRefPath ? classRefPath.split("/").pop() : "";
+  renderStudentPicker(addStudentsList, document.getElementById("add-students-search"), classId);
+  updateAddStudentsCount();
+}
+
+function updateAddStudentsCount() {
+  const boxes = [...addStudentsList.querySelectorAll("input[type=checkbox]")];
+  const n = boxes.filter((b) => b.checked).length;
+  confirmAddStudentsBtn.textContent = n ? `Add ${n} student${n === 1 ? "" : "s"}` : "Add students";
+  const all = document.getElementById("add-students-all");
+  if (all) all.checked = boxes.length > 0 && n === boxes.length;
 }
 
 async function addSelectedStudentsToCurrentClass() {
@@ -3820,14 +3872,21 @@ async function assignStudentToClassroom(studentId, classId) {
     status: "assigned",
     updatedAt: Date.now()
   });
+  // A student already in another class stays there for now; the extension
+  // switches to this class whenever its teacher is live.
+  const account = await get(ref(db, `studentAccounts/${studentId}`)).then((snap) => snap.val()).catch(() => null);
+  const current = account?.classId || "";
+  const keepCurrent = Boolean(current && current !== classId && account?.classes?.[current]);
   await update(ref(db, `studentAccounts/${studentId}`), {
     districtId,
     pendingId: studentId,
-    classId,
+    ...(keepCurrent ? {} : {
+      classId,
+      classCode: classroom.classCode || null,
+      classType: classroom.classType || "",
+      teacherName: classroom.teacherName || ""
+    }),
     studentId,
-    classCode: classroom.classCode || null,
-    classType: classroom.classType || "",
-    teacherName: classroom.teacherName || "",
     // Students can be in several classes; the extension follows whichever
     // class has its teacher live.
     [`classes/${classId}`]: {
@@ -5274,6 +5333,15 @@ async function onDistrictProfileSaved({ districtId, name, renamed }) {
   Object.entries(usersCache || {}).forEach(([uid, user]) => { if (user?.districtId === districtId) updates[`users/${uid}/districtName`] = name; });
   Object.entries(classroomsCache || {}).forEach(([id, room]) => { if (room?.districtId === districtId) updates[`classrooms/${id}/districtName`] = name; });
   try { if (Object.keys(updates).length) await update(ref(db), updates); } catch (error) { console.warn("District rename copies", error); }
+}
+
+// Admins list their district's teachers so teachers can add each other as co-teachers.
+let teachersListedFor = "";
+function listTeachersOnce() {
+  const districtId = getAdminScopeDistrictId();
+  if (!districtId || teachersListedFor === districtId || !Object.keys(usersCache || {}).length) return;
+  teachersListedFor = districtId;
+  listDistrictTeachers(db, districtId, usersCache);
 }
 
 // The school a teacher is sorted into, by name ("" when none).

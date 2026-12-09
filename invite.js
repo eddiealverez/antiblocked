@@ -26,8 +26,18 @@ let invite = null;
 let teacherAccountUid = null;
 let teacherAccountEmail = "";
 
-function setStatus(message) {
+// tone: "" while working, "ok" when done, "bad" for a problem.
+function setStatus(message, tone = "") {
   inviteStatus.textContent = message;
+  inviteStatus.className = `pg-status${tone ? ` ${tone}` : ""}`;
+}
+
+// The invite can't be used: a clear card instead of the form.
+function showProblem(title) {
+  document.getElementById("invite-title").textContent = "Invite unavailable";
+  inviteHeadline.textContent = "";
+  document.getElementById("invite-problem-title").textContent = title;
+  document.getElementById("invite-problem").classList.remove("hidden");
 }
 
 function normalizeEmail(email) {
@@ -43,8 +53,8 @@ function generateClassCode() {
 
 async function loadInvite() {
   if (!token) {
-    inviteHeadline.textContent = "Invalid invite link.";
     inviteFormCard.classList.add("hidden");
+    showProblem("This invite link isn't complete");
     return;
   }
 
@@ -52,18 +62,26 @@ async function loadInvite() {
   invite = snap.val();
 
   if (!invite || invite.used) {
-    inviteHeadline.textContent = "This invite is no longer available.";
     inviteFormCard.classList.add("hidden");
+    showProblem("This invite has already been used");
     return;
   }
 
   if ((invite.expiresAt || 0) < Date.now()) {
-    inviteHeadline.textContent = "This invite has expired.";
     inviteFormCard.classList.add("hidden");
+    showProblem("This invite has expired");
     return;
   }
 
-  inviteHeadline.textContent = `You were invited to ${invite.districtName || "a district"} as ${invite.role === "admin" ? "District Administrator" : "Teacher"}.`;
+  const roleName = invite.role === "admin" ? "District Administrator" : "Teacher";
+  document.getElementById("invite-title").textContent = `Join ${invite.districtName || "your district"}`;
+  inviteHeadline.textContent = invite.role === "admin"
+    ? "You've been invited to help run your district on AntiBlocked. Create your account to get started."
+    : "You've been invited to teach with AntiBlocked. Create your account, then set up your first class.";
+  document.getElementById("invite-role-chip").textContent = roleName;
+  document.querySelector("#invite-district-chip span").textContent = invite.districtName || "District";
+  document.getElementById("invite-chips").classList.remove("hidden");
+  document.getElementById("invite-steps").classList.toggle("hidden", invite.role === "admin");
   inviteEmail.value = invite.email || "";
   // The database only accepts the invite for the address it was sent to.
   inviteEmail.disabled = Boolean(invite.email);
@@ -80,7 +98,7 @@ async function acceptInvite() {
   const email = normalizeEmail(inviteEmail.value);
   const password = String(invitePassword.value || "");
   if (!email || !password) {
-    setStatus("Enter email and password.");
+    setStatus("Enter your email and a password.", "bad");
     return;
   }
 
@@ -103,10 +121,13 @@ async function acceptInvite() {
       });
 
       inviteTeacherFields.classList.remove("hidden");
+      document.getElementById("invite-account-fields").classList.add("hidden");
+      document.getElementById("invite-step-1").className = "pg-step done";
+      document.getElementById("invite-step-2").className = "pg-step on";
       inviteEmail.disabled = true;
       invitePassword.disabled = true;
-      acceptInviteBtn.textContent = "Create classroom";
-      setStatus("Account created. Enter classroom details.");
+      acceptInviteBtn.textContent = "Create class";
+      setStatus("Account created. Now set up your first class.", "ok");
       return;
     }
 
@@ -114,7 +135,7 @@ async function acceptInvite() {
     const className = String(inviteClassName.value || "").trim();
     const classType = String(inviteClassSubject.value || "").trim() || "Other";
     if (!displayName || !className) {
-      setStatus("Enter your name and classroom name.");
+      setStatus("Enter your name and a class name.", "bad");
       return;
     }
 
@@ -158,7 +179,7 @@ async function acceptInvite() {
 
     await update(ref(db, `inviteTokens/${token}`), { used: true, usedAt: Date.now(), usedByUid: teacherAccountUid });
     await update(ref(db, `districtInvites/${invite.districtId}/${token}`), { used: true, usedAt: Date.now(), usedByUid: teacherAccountUid });
-    setStatus("Classroom created. Redirecting...");
+    setStatus("Your class is ready. Taking you to your dashboard…", "ok");
     setTimeout(() => {
       window.location.href = "./index.html";
     }, 1000);
@@ -167,7 +188,7 @@ async function acceptInvite() {
     const firstName = String(inviteFirstName.value || "").trim();
     const lastName = String(inviteLastName.value || "").trim();
     if (!firstName || !lastName) {
-      setStatus("Enter first and last name.");
+      setStatus("Enter your first and last name.", "bad");
       return;
     }
 
@@ -187,7 +208,7 @@ async function acceptInvite() {
 
     await update(ref(db, `inviteTokens/${token}`), { used: true, usedAt: Date.now(), usedByUid: credential.user.uid });
     await update(ref(db, `districtInvites/${invite.districtId}/${token}`), { used: true, usedAt: Date.now(), usedByUid: credential.user.uid });
-    setStatus("Account created. Redirecting...");
+    setStatus("Account created. Taking you to your dashboard…", "ok");
     setTimeout(() => {
       window.location.href = "./index.html";
     }, 1000);
@@ -197,7 +218,7 @@ async function acceptInvite() {
 
 acceptInviteBtn.addEventListener("click", () => {
   acceptInvite().catch((error) => {
-    setStatus(error?.message || "Failed to accept invite.");
+    setStatus(error?.message || "Couldn't accept the invite. Try again.", "bad");
   });
 });
 
