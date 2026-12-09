@@ -51,7 +51,7 @@ function setup() {
   return { db, deps, env, stripeCalls, pay, sessions, events, prices };
 }
 
-const district = { action: "checkout", idToken: "tok-a1", plan: "district", students: 1200, details: { districtName: "Riverbend" } };
+const district = { action: "checkout", idToken: "tok-a1", plan: "district", students: 1200, details: { districtName: "Riverbend", districtSlug: "riverbend" } };
 const teacher = { action: "checkout", idToken: "tok-t1", plan: "teacher", students: 30, details: { districtName: "Lincoln HS", className: "Algebra 1", teacherName: "Alex Smith", subject: "Math" } };
 
 test("config exposes server-side prices", async () => {
@@ -116,6 +116,9 @@ test("paid district plan creates a pending district request, once", async () => 
   assert.equal(d.subscription.pricePerStudent, 9);
   assert.equal(d.subscription.stripeSubscriptionId, "sub_1");
   assert.match(d.joinCode, /^[A-Z2-9]{8}$/);
+  assert.equal(d.slug, "riverbend");
+  assert.equal(db.districtSlugs.riverbend.districtId, d.districtId);
+  assert.equal(res.districtUrl, "https://riverbend.antiblocked.com");
   const [r] = Object.values(db.districtRequests);
   assert.equal(r.status, "pending");
   assert.equal(db.users.a1.role, "admin");
@@ -245,3 +248,22 @@ async function handleStripeWebhookReal(raw, sig, env, deps) {
   };
   return handleStripeWebhook(raw, sig, { ...rest, STRIPE_SECRET_KEY: "sk_test_x" }, { ...deps, fetch: fetchStripe, mockStripe: undefined });
 }
+
+test("district checkout needs a free, valid web address", async () => {
+  const { env, deps, db } = setup();
+  await assert.rejects(handleBillingRequest({ ...district, details: { districtName: "Riverbend" } }, env, deps), /web address/);
+  await assert.rejects(handleBillingRequest({ ...district, details: { districtName: "R", districtSlug: "www" } }, env, deps), /reserved/);
+  await assert.rejects(handleBillingRequest({ ...district, details: { districtName: "R", districtSlug: "a" } }, env, deps), /at least 3/);
+  db.districtSlugs = { riverbend: { districtId: "other", ownerUid: "zz" } };
+  await assert.rejects(handleBillingRequest(district, env, deps), /taken/);
+});
+
+test("if the address is claimed before payment, the next free one is used", async () => {
+  const { env, deps, db, pay } = setup();
+  const { sessionId } = await handleBillingRequest(district, env, deps);
+  db.districtSlugs = { riverbend: { districtId: "other", ownerUid: "zz" } };
+  pay(sessionId);
+  const res = await handleBillingRequest({ action: "confirm", idToken: "tok-a1", sessionId }, env, deps);
+  assert.equal(res.slug, "riverbend-2");
+  assert.equal(db.districtSlugs.riverbend.districtId, "other");
+});

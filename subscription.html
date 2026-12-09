@@ -113,6 +113,15 @@
                 <span>District or school name</span>
                 <input id="district-name" type="text" autocomplete="organization" placeholder="Riverbend School District" maxlength="120" required>
               </label>
+              <label class="sp-field sp-span-2 district-only">
+                <span>Sign-in page address</span>
+                <div class="sp-address">
+                  <span class="sp-address-pre">https://</span>
+                  <input id="district-slug" type="text" inputmode="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="riverbend" maxlength="30">
+                  <span class="sp-address-post">.antiblocked.com</span>
+                </div>
+                <small class="sp-hint" id="district-slug-hint">Your teachers and admins sign in here, on a page with your district's name.</small>
+              </label>
               <label class="sp-field teacher-only hidden">
                 <span>Your name</span>
                 <input id="teacher-name" type="text" autocomplete="name" placeholder="Alex Smith" maxlength="120">

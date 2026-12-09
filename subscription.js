@@ -8,6 +8,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import { getDatabase, ref, get, set } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import * as config from "./firebase-config.js";
+import { normalizeSlug, slugProblem, suggestSlug, districtUrl } from "./district-address.js";
 
 const app = initializeApp(config.firebaseConfig);
 const auth = getAuth(app);
@@ -34,6 +35,8 @@ const els = {
   password: $("password"),
   detailsTitle: $("details-title"),
   districtName: $("district-name"),
+  districtSlug: $("district-slug"),
+  districtSlugHint: $("district-slug-hint"),
   teacherName: $("teacher-name"),
   subject: $("teacher-subject"),
   className: $("class-name"),
@@ -75,6 +78,10 @@ const pricing = {
 const DEFAULT_STUDENTS = { district: 500, teacher: 30 };
 
 let selectedPlan = "district";
+// District address check state (see "district address" below).
+let slugEdited = false;
+const slugState = { slug: "", taken: false };
+let slugTimer = null;
 let currentUser = null;
 let authReady;
 const authReadyPromise = new Promise((resolve) => { authReady = resolve; });
@@ -198,6 +205,7 @@ function selectPlan(planId, { keepStudents = false } = {}) {
     btn.tabIndex = on ? 0 : -1;
   });
   document.querySelectorAll(".teacher-only").forEach((el) => el.classList.toggle("hidden", !isTeacher));
+  document.querySelectorAll(".district-only").forEach((el) => el.classList.toggle("hidden", isTeacher));
   els.detailsTitle.textContent = isTeacher ? "Classroom details" : "District details";
   els.email.placeholder = isTeacher ? "teacher@school.edu" : "admin@district.edu";
   els.districtName.placeholder = isTeacher ? "Lincoln High School" : "Riverbend School District";
@@ -335,6 +343,10 @@ function validate() {
     if (els.password.value.length < 6) mark(els.password, "Use a password with at least 6 characters.");
   }
   if (!els.districtName.value.trim()) mark(els.districtName, "Enter your district or school name.");
+  if (!isTeacher) {
+    const problem = slugProblem(normalizeSlug(els.districtSlug.value)) || (slugState.taken ? `${slugState.slug}.antiblocked.com is taken. Try another address.` : "");
+    if (problem) mark(els.districtSlug, problem);
+  }
   if (isTeacher && !els.teacherName.value.trim()) mark(els.teacherName, "Enter your name.");
   if (isTeacher && !els.className.value.trim()) mark(els.className, "Enter a classroom name.");
   const n = studentCount();
@@ -402,6 +414,7 @@ els.form.addEventListener("submit", async (event) => {
       students: studentCount(),
       details: {
         districtName: els.districtName.value.trim(),
+        districtSlug: normalizeSlug(els.districtSlug.value),
         teacherName: els.teacherName.value.trim(),
         className: els.className.value.trim(),
         subject: els.subject.value
@@ -423,6 +436,7 @@ function saveDraft() {
       plan: selectedPlan,
       email: els.email.value.trim(),
       districtName: els.districtName.value,
+      districtSlug: els.districtSlug.value,
       teacherName: els.teacherName.value,
       className: els.className.value,
       subject: els.subject.value,
@@ -437,6 +451,8 @@ function restoreDraft() {
     selectPlan(draft.plan);
     els.email.value = draft.email || "";
     els.districtName.value = draft.districtName || "";
+    els.districtSlug.value = draft.districtSlug || "";
+    slugEdited = Boolean(draft.districtSlug);
     els.teacherName.value = draft.teacherName || "";
     els.className.value = draft.className || "";
     if (draft.subject) els.subject.value = draft.subject;
@@ -505,8 +521,9 @@ async function confirmReturn(sessionId) {
         showResult({
           state: "ok",
           title: "Payment received",
-          text: `Thanks! ${result.districtName || "Your district"} is now waiting for a quick review by AntiBlocked. Your dashboard opens automatically once it's approved, usually within one business day.`,
-          primary: { label: "Go to dashboard", href: "./index.html" }
+          text: `Thanks! ${result.districtName || "Your district"} is now waiting for a quick review by AntiBlocked. Your dashboard opens automatically once it's approved, usually within one business day.${result.districtUrl ? " Your district's sign-in page:" : ""}`,
+          code: result.districtUrl ? result.districtUrl.replace(/^https:\/\//, "") : undefined,
+          primary: { label: result.districtUrl ? "Open your sign-in page" : "Go to dashboard", href: result.districtUrl || "./index.html" }
         });
       }
       return;
@@ -559,3 +576,59 @@ loadPricing();
 if (params.get("checkout") === "success" && params.get("session_id")) {
   confirmReturn(params.get("session_id"));
 }
+
+// ---------------------------------------------------------------- district address
+
+// The address follows the district name ("Council Rock School District" → crsd)
+// until the person types their own, and is checked against taken addresses as they type.
+
+function setSlugHint(text, tone = "") {
+  els.districtSlugHint.textContent = text;
+  els.districtSlugHint.classList.toggle("is-ok", tone === "ok");
+  els.districtSlugHint.classList.toggle("is-bad", tone === "bad");
+}
+
+function checkSlugSoon() {
+  clearTimeout(slugTimer);
+  const slug = normalizeSlug(els.districtSlug.value);
+  els.districtSlug.classList.remove("invalid");
+  slugState.slug = slug;
+  slugState.taken = false;
+  if (!slug) {
+    setSlugHint("Your teachers and admins sign in here, on a page with your district's name.");
+    return;
+  }
+  const problem = slugProblem(slug);
+  if (problem) {
+    setSlugHint(problem, "bad");
+    return;
+  }
+  setSlugHint(`Checking ${slug}.antiblocked.com…`);
+  slugTimer = setTimeout(async () => {
+    try {
+      const snap = await get(ref(db, `districtSlugs/${slug}`));
+      if (normalizeSlug(els.districtSlug.value) !== slug) return;
+      const mine = snap.exists() && currentUser && snap.val()?.ownerUid === currentUser.uid;
+      slugState.taken = snap.exists() && !mine;
+      if (slugState.taken) setSlugHint(`${slug}.antiblocked.com is taken. Try another address.`, "bad");
+      else setSlugHint(`${districtUrl(slug).replace(/^https:\/\//, "")} is available.`, "ok");
+    } catch {
+      setSlugHint(`${slug}.antiblocked.com — we'll confirm it's free at checkout.`);
+    }
+  }, 350);
+}
+
+els.districtName.addEventListener("input", () => {
+  if (slugEdited || selectedPlan === "teacher") return;
+  els.districtSlug.value = suggestSlug(els.districtName.value);
+  checkSlugSoon();
+});
+els.districtSlug.addEventListener("input", () => {
+  slugEdited = els.districtSlug.value.trim() !== "";
+  checkSlugSoon();
+});
+els.districtSlug.addEventListener("blur", () => {
+  const clean = normalizeSlug(els.districtSlug.value);
+  if (clean !== els.districtSlug.value) els.districtSlug.value = clean;
+});
+if (els.districtSlug.value) checkSlugSoon();

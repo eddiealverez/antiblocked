@@ -1166,9 +1166,9 @@ body:has(#app-view:not(.hidden)) {
   font-weight: 500;
 }
 #app-view .chip.ok { background: var(--green-tint); color: var(--green); }
-#app-view .chip.ok::before { content: "✓ "; }
+#app-view .chip.ok::before { content: ""; display: inline-block; width: 0.95em; height: 0.95em; margin-right: 4px; vertical-align: -0.1em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%231f8a4c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 #app-view .chip.bad { background: var(--brand-tint); color: var(--brand-text); }
-#app-view .chip.bad::before { content: "✕ "; }
+#app-view .chip.bad::before { content: ""; display: inline-block; width: 0.95em; height: 0.95em; margin-right: 4px; vertical-align: -0.1em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 4.5l7 7M11.5 4.5l-7 7' fill='none' stroke='%23c4221f' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 
 #app-view .blocking-grid {
   display: grid;
@@ -1866,7 +1866,7 @@ body:has(#app-view:not(.hidden)) {
   color: var(--muted);
   font: 700 10.5px var(--font);
 }
-.toast.success::before { content: "✓"; background: var(--green-tint); color: var(--green); }
+.toast.success::before { content: ""; background: var(--green-tint) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%231f8a4c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 11px no-repeat; }
 .toast.error::before { content: "!"; background: var(--brand-tint); color: var(--brand-text); }
 .toast.out { opacity: 0; transform: translateY(6px); }
 
@@ -2339,7 +2339,7 @@ body:has(#app-view:not(.hidden)) {
   display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; grid-template-areas: "ico text time" "ico actions actions";
   gap: 2px 10px; padding: 9px 10px; border-radius: var(--radius-sm); background: var(--surface-2); animation: ab-fade .2s ease;
 }
-#app-view .pulse-item-ico { grid-area: ico; font-size: 17px; line-height: 22px; }
+#app-view .pulse-item-ico { grid-area: ico; font-size: 20px; line-height: 22px; }
 #app-view .pulse-item-text { grid-area: text; min-width: 0; }
 #app-view .pulse-item-text strong { display: block; font-size: 13.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #app-view .pulse-item-text span { display: block; font-size: 12.5px; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
@@ -2359,3 +2359,62 @@ body:has(#app-view:not(.hidden)) {
 .modal .seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 2px; border-radius: 9px; background: #ebebef; }
 .modal .seg-btn { padding: 5px 11px; border: 0; border-radius: 7px; background: transparent; color: var(--text-2); font: 500 12.5px var(--font); cursor: pointer; }
 .modal .seg-btn.active { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(16, 16, 20, 0.08); }
+
+/* ---------- District sign-in address ---------- */
+#app-view .address-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.address-input {
+  display: flex;
+  align-items: stretch;
+  flex: 1 1 320px;
+  min-height: 40px;
+  border: 1px solid var(--border-strong);
+  border-radius: 9px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.address-input:focus-within { border-color: var(--brand); box-shadow: var(--ring); }
+.address-input > span {
+  display: flex;
+  align-items: center;
+  padding: 0 4px 0 10px;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.address-input > .address-post { padding: 0 10px; border-left: 1px solid var(--border); background: var(--surface-3, #f4f4f6); }
+.address-input input,
+.modal .address-input input {
+  flex: 1;
+  min-width: 60px;
+  margin: 0 !important;
+  padding: 8px 2px !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent;
+  font-weight: 600;
+}
+.modal .address-input { margin-bottom: 12px; }
+#app-view .address-status { margin: 10px 0 0; }
+#app-view .address-status.is-ok { color: var(--green); }
+#app-view .address-status.is-bad { color: var(--brand-text); }
+#app-view .district-address-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  background: var(--surface-3);
+  color: var(--text);
+  font: 600 13px/1.2 var(--mono);
+  text-decoration: none;
+}
+#app-view .district-address-chip:hover { color: var(--brand-text); }
+#app-view .district-address-chip .ico { width: 14px; height: 14px; }
+
+/* ---------- Custom emoji (ab-emoji.js) ---------- */
+.ab-emoji { display: inline-block; width: 1.25em; height: 1.25em; vertical-align: -0.28em; flex: none; }
+.toast.has-emoji::before { display: none; }
+.toast .toast-emoji { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); width: 21px; height: 21px; }
+#app-view .category-chip .cat-emoji { width: 20px; height: 20px; }
+#app-view .screen-chip .ab-emoji { width: 1.15em; height: 1.15em; vertical-align: -0.22em; }

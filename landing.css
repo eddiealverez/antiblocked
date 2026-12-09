@@ -412,9 +412,9 @@ body:has(#auth-view:not(.hidden)) {
 .lp-chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .lp-chips span { padding: 3px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 500; }
 .lp-chips .ok { background: var(--green-tint); color: var(--green); }
-.lp-chips .ok::before { content: "✓ "; }
+.lp-chips .ok::before { content: ""; display: inline-block; width: 0.95em; height: 0.95em; margin-right: 4px; vertical-align: -0.1em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='%231f8a4c' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 .lp-chips .bad { background: var(--brand-tint); color: var(--brand-text); }
-.lp-chips .bad::before { content: "✕ "; }
+.lp-chips .bad::before { content: ""; display: inline-block; width: 0.95em; height: 0.95em; margin-right: 4px; vertical-align: -0.1em; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.5 4.5l7 7M11.5 4.5l-7 7' fill='none' stroke='%23c4221f' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / contain no-repeat; }
 
 /* Steps */
 .lp-steps {
@@ -503,3 +503,55 @@ body:has(#auth-view:not(.hidden)) {
   .lp-mini-stats { grid-template-columns: repeat(2, 1fr); }
   .lp-footer small { margin-left: 0; width: 100%; }
 }
+
+/* ---------- District sign-in page (crsd.antiblocked.com) ---------- */
+.lp-district,
+.lp-district-only { display: none; }
+.district-host .lp-main-only,
+.district-host #auth-view .lp-links,
+.district-host #auth-view .lp-nav-actions,
+.district-host #auth-view main > :not(.lp-hero),
+.district-host #auth-view .lp-hero-copy,
+.district-host #auth-view .lp-preview,
+.district-host #auth-view .lp-footer { display: none !important; }
+.district-host .lp-district-only { display: block; }
+.district-host #auth-view .lp-district { display: flex; }
+.district-host #auth-view .lp-nav { position: static; }
+.district-host #auth-view .lp-brand { pointer-events: none; }
+.district-host #auth-view .lp-hero { min-height: calc(100vh - 65px); padding: 56px 0 72px; border-bottom: 0; }
+.district-host #auth-view .lp-hero-grid { grid-template-columns: minmax(0, 420px); justify-content: center; }
+.district-host #auth-view .lp-signin { padding: 32px; }
+
+#auth-view .lp-district {
+  align-items: center;
+  gap: 14px;
+  margin: -4px 0 22px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+#auth-view .lp-district-mark {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+  background: var(--text);
+  color: #fff;
+  font: 700 17px/1 var(--font);
+  letter-spacing: 0.02em;
+}
+#auth-view .lp-district-mark:empty { background: var(--surface-3, #f0f0f2); }
+#auth-view .lp-district strong { display: block; font-size: 17px; font-weight: 700; line-height: 1.25; color: var(--text); }
+#auth-view .lp-district small { display: block; margin-top: 3px; font: 500 12.5px/1.3 var(--mono, monospace); color: var(--muted); }
+#auth-view .lp-district.is-missing .lp-district-mark { background: var(--brand); }
+#auth-view .lp-district-powered { margin-top: 14px; text-align: center; font-size: 12.5px; color: var(--muted); }
+#auth-view .lp-district-powered a { color: var(--text-2); font-weight: 600; }
+.district-host #auth-view .lp-signin.is-missing label,
+.district-host #auth-view .lp-signin.is-missing input,
+.district-host #auth-view .lp-signin.is-missing #auth-login-btn,
+.district-host #auth-view .lp-signin.is-missing h2,
+.district-host #auth-view .lp-signin.is-missing .lp-signin-sub { display: none; }
+#auth-view .lp-district-mark.is-long { font-size: 14px; letter-spacing: 0; }
+#auth-view .lp-district-help { margin: 0 0 4px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
+#auth-view .lp-district-help a { color: var(--brand-text); font-weight: 600; }

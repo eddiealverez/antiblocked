@@ -19,6 +19,9 @@ import {
   equalTo
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
+import { normalizeSlug, slugProblem, suggestSlug, slugFromLocation, districtUrl } from "./district-address.js";
+import { createEngage } from "./engage/index.js";
+import { emoji } from "./ab-emoji.js";
 
 // Render caches for the live views (see renderScreensGrid / renderClassroomViews).
 let lastListSig = "";
@@ -34,6 +37,17 @@ const RESTRICTED_DISTRICT_DOMAIN_ERROR = "Error, this link has restrictions for 
 const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getDatabase(app);
+// Chat and Class Tools (engage/). Created once the page's helpers exist.
+let engage = { setClass() {}, setRoster() {}, onTab() {}, openChat() {} };
+queueMicrotask(() => {
+  engage = createEngage({ db, toast: showToast, askText });
+});
+
+// On a district's own address (crsd.antiblocked.com) the sign-in page carries the
+// district's name, and only that district's teachers and admins can sign in there.
+const hostSlug = slugFromLocation();
+if (!hostSlug) document.documentElement.classList.remove("district-host");
+const districtBrandReady = hostSlug ? loadDistrictBrand(hostSlug) : Promise.resolve(null);
 
 const authView = document.getElementById("auth-view");
 const appView = document.getElementById("app-view");
@@ -185,7 +199,7 @@ const tabsTab = document.getElementById("tabs-tab");
 const controlTab = document.getElementById("control-tab");
 const blockingTab = document.getElementById("blocking-tab");
 const historyTab = document.getElementById("history-tab");
-const TEACHER_EXTRA_TABS = [tabsTab, controlTab, blockingTab, historyTab];
+const TEACHER_EXTRA_TABS = [tabsTab, controlTab, blockingTab, historyTab, document.getElementById("chat-tab"), document.getElementById("classtools-tab")];
 const topbarClock = document.getElementById("topbar-clock");
 const userAvatar = document.getElementById("user-avatar");
 const welcomeProgressBar = document.getElementById("welcome-progress-bar");
@@ -328,6 +342,18 @@ cancelCreateDistrictBtn.addEventListener("click", () => {
   createDistrictModal.classList.add("hidden");
 });
 createDistrictBtn.addEventListener("click", createDistrict);
+document.getElementById("district-address-save")?.addEventListener("click", saveDistrictAddress);
+document.getElementById("district-address-copy")?.addEventListener("click", copyDistrictAddress);
+document.getElementById("district-address-input")?.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") saveDistrictAddress();
+});
+districtNameInput?.addEventListener("input", () => {
+  const slugInput = document.getElementById("district-slug-input");
+  if (slugInput && !slugInput.dataset.edited) slugInput.value = suggestSlug(districtNameInput.value);
+});
+document.getElementById("district-slug-input")?.addEventListener("input", (event) => {
+  event.target.dataset.edited = event.target.value ? "1" : "";
+});
 copyDistrictCodeBtn.addEventListener("click", copyDistrictCode);
 regenerateDistrictCodeBtn.addEventListener("click", regenerateDistrictCode);
 saveDistrictSettingsBtn.addEventListener("click", saveDistrictGlobalSettings);
@@ -610,6 +636,8 @@ onAuthStateChanged(auth, async (user) => {
     lastWelcomeEmail = "";
     return;
   }
+
+  if (hostSlug && !(await allowedOnDistrictPage(user))) return;
 
   authView.classList.add("hidden");
   appView.classList.remove("hidden");
@@ -900,6 +928,7 @@ function activateTab(tabName) {
   if (targetBtn && !targetBtn.classList.contains("hidden")) targetBtn.classList.add("active");
   if (targetTab) targetTab.classList.add("active");
   updateAdminNavActive(tabName);
+  engage.onTab(tabName);
 }
 
 async function showSuperAdminPanel() {
@@ -2154,6 +2183,7 @@ function openDistrictTeachers(districtId, districtName) {
 
 function renderDistrictCode() {
   if (!adminContext) return;
+  renderDistrictAddress();
   const scopeDistrictId = getAdminScopeDistrictId();
   if (!scopeDistrictId) {
     districtCodeBar.classList.add("hidden");
@@ -2373,6 +2403,22 @@ async function createDistrict() {
     createdAt: Date.now()
   });
 
+  const slugInput = document.getElementById("district-slug-input");
+  const slug = normalizeSlug(slugInput?.value || "");
+  if (slug) {
+    const problem = slugProblem(slug);
+    const taken = problem ? null : (await get(ref(db, `districtSlugs/${slug}`))).val();
+    if (problem || taken) {
+      statusBanner.textContent = `District created, but its address wasn't saved: ${problem || `${slug}.antiblocked.com is taken`}. Set one under Policies.`;
+    } else {
+      await update(ref(db), {
+        [`districtSlugs/${slug}`]: { districtId, name, ownerUid: currentUser.uid, createdAt: Date.now() },
+        [`districts/${districtId}/slug`]: slug
+      });
+    }
+  }
+  if (slugInput) { slugInput.value = ""; slugInput.dataset.edited = ""; }
+
   adminContext.activeDistrictId = districtId;
   districtNameInput.value = "";
   districtJoinCodeInput.value = "";
@@ -2459,6 +2505,7 @@ function watchClassroom() {
     renderClassroomViews();
   });
   watchPulseData(classRefPath.split("/").pop());
+  engage.setClass(classRefPath.split("/").pop());
 }
 
 function isStudentOffline(student) {
@@ -2554,6 +2601,10 @@ function renderClassroomViews() {
   renderScreensGrid(entries);
   renderSessionStats(entries, settings);
   renderPulse(entries, settings);
+  engage.setRoster(
+    viewingAllClassrooms ? null : entries.map((e) => ({ id: e.studentId, name: e.student.displayName || "Student", online: !isStudentOffline(e.student) })),
+    viewingAllClassrooms ? null : classroomData
+  );
   // Heartbeats change lastSeen every second. Redraw these lists only when
   // something they show changes, so their buttons don't lose clicks.
   const listSig = JSON.stringify([
@@ -2872,6 +2923,7 @@ function openAllClassroomsView() {
   selectedStudentContext = null;
   classRefPath = "";
   classroomData = null;
+  engage.setClass("");
   if (stopClassroomWatcher) {
     stopClassroomWatcher();
     stopClassroomWatcher = null;
@@ -3450,6 +3502,7 @@ function cleanupAllWatchers() {
     stopClassroomWatcher();
     stopClassroomWatcher = null;
   }
+  engage.setClass("");
   cleanupAdminWatchers();
   stopTeacherHeartbeat();
   if (stopPendingStudentsWatcher) {
@@ -3679,18 +3732,18 @@ async function assignStudentToClassroom(studentId, classId) {
    =================================================================== */
 
 const BLOCK_CATEGORY_META = {
-  social: { label: "Social Media", emoji: "💬" },
-  games: { label: "Games", emoji: "🎮" },
-  adult: { label: "Adult Content", emoji: "🔞" },
-  streaming: { label: "Streaming Video", emoji: "📺" },
-  shopping: { label: "Shopping", emoji: "🛍️" },
-  chat: { label: "Chat & Messaging", emoji: "📨" },
-  news: { label: "News", emoji: "📰" },
-  sports: { label: "Sports", emoji: "🏀" },
-  music: { label: "Music", emoji: "🎵" },
-  "ai-tools": { label: "AI Tools", emoji: "🤖" },
-  "vpn-proxy": { label: "VPN / Proxy", emoji: "🕳️" },
-  gambling: { label: "Gambling", emoji: "🎰" }
+  social: { label: "Social Media", icon: "social" },
+  games: { label: "Games", icon: "games" },
+  adult: { label: "Adult Content", icon: "adult" },
+  streaming: { label: "Streaming Video", icon: "streaming" },
+  shopping: { label: "Shopping", icon: "shopping" },
+  chat: { label: "Chat & Messaging", icon: "envelope" },
+  news: { label: "News", icon: "news" },
+  sports: { label: "Sports", icon: "sports" },
+  music: { label: "Music", icon: "music" },
+  "ai-tools": { label: "AI Tools", icon: "robot" },
+  "vpn-proxy": { label: "VPN / Proxy", icon: "vpn" },
+  gambling: { label: "Gambling", icon: "gambling" }
 };
 
 function esc(value) {
@@ -3804,7 +3857,8 @@ const QUIET_STATUS_MESSAGES = new Set([
 ]);
 let lastToastAt = 0;
 
-function showToast(text, tone = "info") {
+// icon: a name from ab-emoji.js, shown in place of the tone mark.
+function showToast(text, tone = "info", { icon = "" } = {}) {
   if (!toastStack || !text) return;
   const now = Date.now();
   if (text === lastToastText && now - lastToastAt < 4000) return;
@@ -3815,8 +3869,9 @@ function showToast(text, tone = "info") {
   const autoTone = /error|fail|denied|cannot|can't|restriction/.test(lower)
     ? "error"
     : /blocked|locked|sent|saved|enabled|synced|unblocked|copied|added|removed/.test(lower) ? "success" : tone;
-  toast.className = `toast ${autoTone}`;
+  toast.className = `toast ${autoTone}${icon ? " has-emoji" : ""}`;
   toast.textContent = text;
+  if (icon) toast.insertAdjacentHTML("afterbegin", emoji(icon, { className: "toast-emoji" }));
   toastStack.appendChild(toast);
   while (toastStack.childElementCount > 4) toastStack.firstElementChild.remove();
   setTimeout(() => toast.classList.add("out"), 3600);
@@ -4121,7 +4176,7 @@ function patchScreenCard(card, entry) {
           <span class="screen-site-title">${esc(active?.title || student.currentUrl || "No active tab yet")}</span>
         </div>
         <div class="screen-chip-row">
-          ${student.hand?.at ? `<span class="screen-chip hand" title="${esc(student.hand.note || "Needs help")}">✋ Hand up</span>` : ""}
+          ${student.hand?.at ? `<span class="screen-chip hand" title="${esc(student.hand.note || "Needs help")}">${emoji("hand")} Hand up</span>` : ""}
           ${recentBlocked(student) ? `<span class="screen-chip blocked" title="${esc(student.lastBlocked.reason || "")}">Tried ${esc(student.lastBlocked.domain || "a blocked site")}</span>` : ""}
           <span class="screen-chip">${esc(viewingAllClassrooms ? className : (domain || "—"))}</span>
           <span class="screen-chip muted">${tabs.length} tab${tabs.length === 1 ? "" : "s"}</span>
@@ -4458,12 +4513,12 @@ function syncCategoryChips() {
   const disabled = blockedCategoriesSelect.disabled;
   categoryChips.innerHTML = "";
   Array.from(blockedCategoriesSelect.options).forEach((option) => {
-    const meta = BLOCK_CATEGORY_META[option.value] || { label: option.textContent, emoji: "•" };
+    const meta = BLOCK_CATEGORY_META[option.value] || { label: option.textContent, icon: "" };
     const chip = document.createElement("button");
     chip.type = "button";
     chip.className = `category-chip${option.selected ? " on" : ""}`;
     chip.disabled = disabled;
-    chip.innerHTML = `<span class="cat-check" aria-hidden="true"></span><span>${esc(meta.label)}</span><span class="cat-state">${option.selected ? "Blocked" : "Allowed"}</span>`;
+    chip.innerHTML = `<span class="cat-check" aria-hidden="true"></span>${emoji(meta.icon, { className: "cat-emoji" })}<span>${esc(meta.label)}</span><span class="cat-state">${option.selected ? "Blocked" : "Allowed"}</span>`;
     chip.addEventListener("click", () => {
       option.selected = !option.selected;
       settingsFormDirty = true;
@@ -4781,11 +4836,11 @@ function renderPulseFeed() {
   // Ping the teacher when something new needs them.
   items.forEach((item) => {
     if (item.kind === "hand" && !pulseSeenHands.has(item.id)) {
-      if (pulseSeenHands.size) showToast(`✋ ${item.title}`, "info");
+      if (pulseSeenHands.size) showToast(item.title, "info", { icon: "hand" });
       pulseSeenHands.add(item.id);
     }
     if (item.kind === "request" && !pulseSeenRequests.has(item.id)) {
-      if (pulseSeenRequests.size) showToast(`New unblock request: ${item.title}`, "info");
+      if (pulseSeenRequests.size) showToast(`New unblock request: ${item.title}`, "info", { icon: "unlock" });
       pulseSeenRequests.add(item.id);
     }
   });
@@ -4799,7 +4854,7 @@ function renderPulseFeed() {
   const html = items.length
     ? items.slice(0, 30).map((item) => `
       <div class="pulse-item kind-${item.kind}" data-item="${esc(item.id)}">
-        <span class="pulse-item-ico">${{ hand: "✋", request: "🔓", blocked: "⛔", unblock: "✅" }[item.kind]}</span>
+        <span class="pulse-item-ico">${emoji({ hand: "hand", request: "unlock", blocked: "blocked", unblock: "check" }[item.kind])}</span>
         <div class="pulse-item-text">
           <strong>${esc(item.title)}</strong>
           ${item.body ? `<span>${esc(item.body)}</span>` : ""}
@@ -4973,4 +5028,160 @@ function isSuperAdminContext() {
 function districtScopedRef(path) {
   if (isSuperAdminContext()) return ref(db, path);
   return query(ref(db, path), orderByChild("districtId"), equalTo(adminContext?.districtId || "_none"));
+}
+
+// ---------- District sign-in address ----------
+
+function districtInitials(name) {
+  const words = String(name || "").split(/\s+/).filter((w) => w && !/^(of|the|and|for)$/i.test(w));
+  return words.slice(0, 4).map((w) => w[0].toUpperCase()).join("") || "?";
+}
+
+async function loadDistrictBrand(slug) {
+  const card = document.getElementById("auth-login-card");
+  const box = document.getElementById("district-brand");
+  const nameEl = document.getElementById("district-brand-name");
+  const hostEl = document.getElementById("district-brand-host");
+  const markEl = document.getElementById("district-brand-mark");
+  hostEl.textContent = `${slug}.antiblocked.com`;
+  let brand = null;
+  try {
+    const snap = await get(ref(db, `districtSlugs/${slug}`));
+    if (snap.exists()) brand = { slug, ...snap.val() };
+  } catch {
+    // Shown as not found below.
+  }
+  if (!brand?.districtId) {
+    box.classList.add("is-missing");
+    card.classList.add("is-missing");
+    markEl.textContent = "!";
+    nameEl.textContent = "No district uses this address";
+    setAuthMessage("");
+    const help = document.createElement("p");
+    help.className = "lp-district-help";
+    help.innerHTML = 'Check the address with your district admin, or sign in at <a href="https://www.antiblocked.com">www.antiblocked.com</a>.';
+    box.after(help);
+    return null;
+  }
+  markEl.textContent = districtInitials(brand.name);
+  markEl.classList.toggle("is-long", markEl.textContent.length > 3);
+  nameEl.textContent = brand.name || "Your district";
+  document.title = `${brand.name || "District"} · Sign in · AntiBlocked`;
+  const sub = card.querySelector(".lp-signin-sub");
+  if (sub) sub.textContent = `Teachers and administrators at ${brand.name || "your district"}`;
+  return brand;
+}
+
+// Teachers and admins can only use their own district's sign-in page.
+async function allowedOnDistrictPage(user) {
+  if (normalizeEmail(user.email) === normalizeEmail(SUPER_ADMIN_EMAIL)) return true;
+  const brand = await districtBrandReady;
+  let profile = null;
+  try {
+    profile = (await get(ref(db, `users/${user.uid}`))).val();
+  } catch {
+    profile = null;
+  }
+  // A brand-new account with no district yet continues, and an admin assigns it.
+  if (brand && (!profile?.districtId || profile.districtId === brand.districtId)) return true;
+
+  let elsewhere = "www.antiblocked.com";
+  if (profile?.districtId) {
+    try {
+      const ownSlug = (await get(ref(db, `districts/${profile.districtId}/slug`))).val();
+      if (ownSlug) elsewhere = `${ownSlug}.antiblocked.com`;
+    } catch {
+      // Fall back to the main site.
+    }
+  }
+  await signOut(auth);
+  setAuthMessage(brand
+    ? `This account belongs to a different district. Sign in at ${elsewhere}.`
+    : `No district uses this address. Sign in at ${elsewhere}.`);
+  return false;
+}
+
+function renderDistrictAddress() {
+  const card = document.getElementById("district-address-card");
+  const chip = document.getElementById("district-address-link");
+  const input = document.getElementById("district-address-input");
+  const districtId = getAdminScopeDistrictId();
+  const district = districtId ? districtsCache[districtId] : null;
+  card?.classList.toggle("hidden", !district);
+  if (!district) {
+    chip?.classList.add("hidden");
+    return;
+  }
+  const slug = district.slug || "";
+  if (chip) {
+    chip.classList.toggle("hidden", !slug);
+    if (slug) {
+      chip.href = districtUrl(slug);
+      chip.querySelector("span").textContent = `${slug}.antiblocked.com`;
+      chip.title = "Your district's sign-in page";
+    }
+  }
+  if (input && document.activeElement !== input && input.dataset.district !== `${districtId}:${slug}`) {
+    input.value = slug || suggestSlug(district.name);
+    input.dataset.district = `${districtId}:${slug}`;
+    setAddressStatus(slug
+      ? `Teachers and admins sign in at ${slug}.antiblocked.com.`
+      : "Your district doesn't have its own sign-in page yet. Pick an address and save it.");
+  }
+}
+
+function setAddressStatus(text, tone = "") {
+  const el = document.getElementById("district-address-status");
+  if (!el) return;
+  el.textContent = text;
+  el.classList.toggle("is-ok", tone === "ok");
+  el.classList.toggle("is-bad", tone === "bad");
+}
+
+async function saveDistrictAddress() {
+  const districtId = getAdminScopeDistrictId();
+  const district = districtId ? districtsCache[districtId] : null;
+  const input = document.getElementById("district-address-input");
+  if (!district || !input) return;
+  const slug = normalizeSlug(input.value);
+  input.value = slug;
+  const problem = slugProblem(slug);
+  if (problem) return setAddressStatus(problem, "bad");
+  const old = district.slug || "";
+  if (slug === old) return setAddressStatus(`${slug}.antiblocked.com is already your address.`, "ok");
+
+  try {
+    const taken = (await get(ref(db, `districtSlugs/${slug}`))).val();
+    if (taken && taken.districtId !== districtId) return setAddressStatus(`${slug}.antiblocked.com is taken. Try another address.`, "bad");
+    if (old && !window.confirm(`Move your sign-in page from ${old}.antiblocked.com to ${slug}.antiblocked.com? The old address stops working right away.`)) return;
+
+    const updates = {
+      [`districtSlugs/${slug}`]: { districtId, name: district.name || "District", ownerUid: currentUser?.uid || "", createdAt: Date.now() },
+      [`districts/${districtId}/slug`]: slug
+    };
+    if (old) updates[`districtSlugs/${old}`] = null;
+    await update(ref(db), updates);
+    await push(ref(db, `districtLogs/${districtId}`), {
+      action: "district_address_changed",
+      domain: `${slug}.antiblocked.com`,
+      by: currentUser?.email || "",
+      createdAt: Date.now()
+    }).catch(() => {});
+    setAddressStatus(`Saved. Teachers and admins now sign in at ${slug}.antiblocked.com.`, "ok");
+    showToast(`Sign-in page: ${slug}.antiblocked.com`, "ok");
+  } catch (error) {
+    setAddressStatus(`Couldn't save the address: ${error?.message || "try again"}.`, "bad");
+  }
+}
+
+async function copyDistrictAddress() {
+  const districtId = getAdminScopeDistrictId();
+  const slug = districtId ? districtsCache[districtId]?.slug : "";
+  if (!slug) return setAddressStatus("Save an address first.", "bad");
+  try {
+    await navigator.clipboard.writeText(districtUrl(slug));
+    setAddressStatus(`Copied ${districtUrl(slug)}`, "ok");
+  } catch {
+    setAddressStatus(districtUrl(slug));
+  }
 }

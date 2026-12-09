@@ -9,9 +9,20 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=Sora:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    // District sign-in pages (crsd.antiblocked.com) hide the marketing page before it paints.
+    (function () {
+      var host = location.hostname.toLowerCase();
+      var sub = /^([a-z0-9-]+)\.antiblocked\.com$/.exec(host);
+      if (new URLSearchParams(location.search).get("district") || (sub && sub[1] !== "www")) {
+        document.documentElement.classList.add("district-host");
+      }
+    })();
+  </script>
   <link rel="stylesheet" href="./styles.css?v=20260916d">
-  <link rel="stylesheet" href="./dashboard.css?v=20261208b">
-  <link rel="stylesheet" href="./landing.css?v=20261204a">
+  <link rel="stylesheet" href="./dashboard.css?v=20261208d">
+  <link rel="stylesheet" href="./engage/engage.css?v=20261208b">
+  <link rel="stylesheet" href="./landing.css?v=20261208d">
 </head>
 <body>
   <div id="auth-view" class="lp">
@@ -52,6 +63,13 @@
           </div>
 
           <section id="auth-login-card" class="lp-signin" aria-label="Sign in">
+            <div id="district-brand" class="lp-district" aria-live="polite">
+              <span id="district-brand-mark" class="lp-district-mark" aria-hidden="true"></span>
+              <div>
+                <strong id="district-brand-name">Loading your district…</strong>
+                <small id="district-brand-host"></small>
+              </div>
+            </div>
             <h2>Sign in</h2>
             <p class="lp-signin-sub">Teachers and district admins</p>
             <label for="auth-email-input">Email</label>
@@ -60,7 +78,9 @@
             <input id="auth-password-input" type="password" placeholder="Enter password" autocomplete="current-password">
             <button id="auth-login-btn" class="lp-btn lp-btn-primary lp-btn-block" type="button">Sign in</button>
             <p id="auth-status" aria-live="polite"></p>
-            <p class="lp-signin-foot">New district? <a href="./subscription.html">Create an account</a></p>
+            <p class="lp-signin-foot lp-main-only">New district? <a href="./subscription.html">Create an account</a></p>
+            <p class="lp-signin-foot lp-district-only">New teacher? Ask your district admin for an invite. Students don't sign in here: use the AntiBlocked extension.</p>
+            <p class="lp-district-powered lp-district-only">Powered by <a href="https://www.antiblocked.com">AntiBlocked</a></p>
           </section>
         </div>
 
@@ -283,6 +303,9 @@
           <p class="sidebar-title">Controls</p>
           <button data-tab="control" class="tab-btn teacher-only"><svg class="ico"><use href="#i-control"/></svg><span>Device Control</span></button>
           <button data-tab="blocking" class="tab-btn teacher-only"><svg class="ico"><use href="#i-shield"/></svg><span>Advanced Blocking</span><span id="nav-only-allowed-badge" class="nav-badge accent hidden">Allowlist</span></button>
+          <p class="sidebar-title">Engage</p>
+          <button data-tab="chat" class="tab-btn teacher-only"><svg class="ico"><use href="#i-message"/></svg><span>Chat</span><span id="nav-chat-badge" class="nav-badge hidden"></span></button>
+          <button data-tab="classtools" class="tab-btn teacher-only"><svg class="ico"><use href="#i-sparkle"/></svg><span>Class Tools</span></button>
           <p class="sidebar-title">Activity</p>
           <button data-tab="history" class="tab-btn teacher-only"><svg class="ico"><use href="#i-history"/></svg><span>History</span></button>
           <p class="sidebar-title">Setup</p>
@@ -621,6 +644,10 @@
           <div id="history-list" class="history-list"></div>
         </section>
 
+        <!-- ENGAGE: built by engage/chat.js and engage/class-tools.js -->
+        <section id="chat-tab" class="tab"></section>
+        <section id="classtools-tab" class="tab"></section>
+
         <!-- SETTINGS -->
         <section id="settings-tab" class="tab">
           <div class="page-head">
@@ -691,6 +718,7 @@
                   <p id="district-scope" class="scope-line"></p>
                 </div>
                 <div id="district-code-bar" class="admin-context-code hidden">
+                  <a id="district-address-link" class="district-address-chip hidden" target="_blank" rel="noopener"><svg class="ico"><use href="#i-link"/></svg><span></span></a>
                   <span id="district-code-label">District join code</span>
                   <button id="copy-district-code-btn" class="btn"><svg class="ico"><use href="#i-copy"/></svg>Copy code</button>
                   <button id="regenerate-district-code-btn" class="btn ghost"><svg class="ico"><use href="#i-refresh"/></svg>Regenerate</button>
@@ -829,6 +857,26 @@
               <div class="admin-view hidden" data-admin-view-panel="policies">
                 <div id="district-settings-panel" class="policy-stack">
                   <p class="form-help policy-intro">District policies apply to every classroom in the district and override classroom rules.</p>
+
+                  <section class="card policy-card" id="district-address-card">
+                    <div class="policy-card-head">
+                      <span class="policy-ico"><svg class="ico"><use href="#i-building"/></svg></span>
+                      <div>
+                        <h3>Sign-in page</h3>
+                        <p class="form-help">Your teachers and admins sign in at your district's own address, on a page with your district's name.</p>
+                      </div>
+                    </div>
+                    <div class="address-row">
+                      <div class="address-input">
+                        <span>https://</span>
+                        <input id="district-address-input" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="30" placeholder="crsd">
+                        <span class="address-post">.antiblocked.com</span>
+                      </div>
+                      <button id="district-address-save" class="btn primary" type="button">Save address</button>
+                      <button id="district-address-copy" class="btn" type="button"><svg class="ico"><use href="#i-copy"/></svg>Copy link</button>
+                    </div>
+                    <p id="district-address-status" class="form-help address-status"></p>
+                  </section>
 
                   <section class="card policy-card">
                     <div class="policy-card-head">
@@ -1001,6 +1049,12 @@
       <input id="district-name-input" type="text" placeholder="New district name">
       <label>Custom join code</label>
       <input id="district-join-code-input" type="text" placeholder="DISTRICT01">
+      <label>Sign-in page address</label>
+      <div class="address-input">
+        <span>https://</span>
+        <input id="district-slug-input" type="text" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="30" placeholder="crsd">
+        <span class="address-post">.antiblocked.com</span>
+      </div>
       <div class="row-between">
         <button id="cancel-create-district-btn" class="btn">Cancel</button>
         <button id="create-district-btn" class="btn primary">Create district</button>
@@ -1127,6 +1181,6 @@
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=20261208b"></script>
+  <script type="module" src="./app.js?v=20261208d"></script>
 </body>
 </html>

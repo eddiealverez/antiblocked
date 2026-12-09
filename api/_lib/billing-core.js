@@ -4,6 +4,7 @@
 // returns to the site (action "confirm") or through the Stripe webhook.
 import crypto from "node:crypto";
 import { HttpError } from "./unblock-core.js";
+import { normalizeSlug, slugProblem, districtUrl } from "../../district-address.js";
 
 const STRIPE_API = "https://api.stripe.com/v1";
 
@@ -200,6 +201,14 @@ async function createCheckout(env, deps, body) {
     metadata.className = clean(details.className);
     metadata.subject = clean(details.subject, 40) || "Other";
     if (!metadata.teacherName || !metadata.className) throw new HttpError(400, "Enter your name and classroom name.");
+  } else {
+    // The district's own sign-in page: crsd.antiblocked.com.
+    const slug = normalizeSlug(details.districtSlug);
+    const problem = slugProblem(slug);
+    if (problem) throw new HttpError(400, problem);
+    const taken = await rtdb(env, deps, "GET", `/districtSlugs/${slug}`);
+    if (taken && taken.ownerUid !== user.uid) throw new HttpError(409, `${slug}.antiblocked.com is taken. Try another address.`);
+    metadata.districtSlug = slug;
   }
 
   const base = siteUrl(env);
@@ -225,6 +234,21 @@ async function createCheckout(env, deps, body) {
   });
 
   return { url: session.url, sessionId: session.id };
+}
+
+/**
+ * Claims a district web address. If someone else took it between checkout and
+ * payment, the next free one (crsd-2, crsd-3…) is used; the admin can change it later.
+ */
+async function claimSlug(env, deps, wanted, { districtId, name, ownerUid }) {
+  for (let n = 1; n <= 20; n += 1) {
+    const slug = n === 1 ? wanted : `${wanted.slice(0, 27)}-${n}`;
+    const current = await rtdb(env, deps, "GET", `/districtSlugs/${slug}`);
+    if (current && current.districtId !== districtId) continue;
+    await rtdb(env, deps, "PUT", `/districtSlugs/${slug}`, { districtId, name, ownerUid, createdAt: Date.now() });
+    return slug;
+  }
+  return "";
 }
 
 /** Write the district/classroom/user records for a paid Checkout Session. */
@@ -275,6 +299,8 @@ export async function activateSession(env, deps, session) {
       status: "pending",
       subscription
     });
+    const slug = meta.districtSlug ? await claimSlug(env, deps, meta.districtSlug, { districtId, name: districtName, ownerUid: uid }) : "";
+    if (slug) await rtdb(env, deps, "PATCH", `/districts/${districtId}`, { slug });
     await rtdb(env, deps, "PUT", `/districtRequests/${requestId}`, {
       requestId,
       districtId,
@@ -295,7 +321,7 @@ export async function activateSession(env, deps, session) {
       districtName,
       updatedAt: now
     });
-    result = { plan: "district", districtName, review: true };
+    result = { plan: "district", districtName, review: true, ...(slug ? { slug, districtUrl: districtUrl(slug) } : {}) };
   } else {
     const classId = keyFrom("class", session.id);
     const classCode = codeFrom(`${session.id}:class`, 6);
