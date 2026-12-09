@@ -2330,40 +2330,46 @@ async function removeStudentFromClassroom(studentId, classId) {
     removedAt: Date.now(),
     removedBy: currentUser?.uid || null
   });
+  // The student may still be in other classes: point them at one of those.
+  const classesSnap = await get(ref(db, `studentAccounts/${studentId}/classes`)).catch(() => null);
+  const remaining = Object.keys(classesSnap?.val() || {}).filter((id) => id !== classId);
+  const nextClassId = remaining[0] || null;
   await update(ref(db, `districtPending/${districtId}/${studentId}`), {
-    assignedClassId: null,
-    status: "pending",
+    assignedClassId: nextClassId,
+    status: nextClassId ? "assigned" : "pending",
     unassignedAt: Date.now(),
     updatedAt: Date.now()
   });
   await update(ref(db, `studentAccounts/${studentId}`), {
-    classId: null,
-    studentId: null,
-    classCode: null,
-    classType: "",
-    teacherName: "",
+    [`classes/${classId}`]: null,
+    ...(nextClassId ? {} : { classId: null, studentId: null, classCode: null, classType: "", teacherName: "" }),
     updatedAt: Date.now()
   });
-  statusBanner.textContent = "Student removed from the classroom.";
+  statusBanner.textContent = remaining.length
+    ? `Student removed from this classroom. They're still in ${remaining.length} other class${remaining.length === 1 ? "" : "es"}.`
+    : "Student removed from the classroom.";
 }
 
 async function removeStudentFromDistrict(studentId) {
   const districtId = getAdminScopeDistrictId();
   if (!studentId || !districtId) return;
   const student = districtStudentsCache?.[studentId] || {};
-  if (student.assignedClassId) {
-    await update(ref(db, `classrooms/${student.assignedClassId}/students/${studentId}`), {
-      active: false,
-      removedAt: Date.now(),
-      removedBy: currentUser?.uid || null
-    });
-  }
+  // Take them out of every class they're in.
+  const classesSnap = await get(ref(db, `studentAccounts/${studentId}/classes`)).catch(() => null);
+  const classIds = new Set(Object.keys(classesSnap?.val() || {}));
+  if (student.assignedClassId) classIds.add(student.assignedClassId);
+  await Promise.all([...classIds].map((id) => update(ref(db, `classrooms/${id}/students/${studentId}`), {
+    active: false,
+    removedAt: Date.now(),
+    removedBy: currentUser?.uid || null
+  }).catch(() => {})));
   await remove(ref(db, `districtPending/${districtId}/${studentId}`));
   await update(ref(db, `studentAccounts/${studentId}`), {
     districtId: null,
     districtName: "",
     districtCode: "",
     pendingId: studentId,
+    classes: null,
     classId: null,
     studentId: null,
     classCode: null,
@@ -3589,13 +3595,17 @@ async function setTeacherOnlineStatus(online, classId) {
     });
     // Students see which classes are live from this district-wide list,
     // so they never need to read other classrooms.
-    const districtId = classroomData?.districtId || userProfile.districtId;
+    // Name the class the teacher is actually on, even before its data has loaded.
+    const room = (Array.isArray(teacherClassesCache) ? teacherClassesCache.find((r) => r.classId === classId) : null)
+      || (classRefPath.endsWith(`/${classId}`) ? classroomData : null) || {};
+    const districtId = room.districtId || classroomData?.districtId || userProfile.districtId;
     if (districtId) {
       await update(ref(db, `districtOnline/${districtId}/${classId}`), {
         online,
         lastSeen: Date.now(),
-        className: classroomData?.className || "Class",
-        classType: classroomData?.classType || "Other"
+        className: room.className || room.classType || "Class",
+        classType: room.classType || "Other",
+        teacherName: userProfile.displayName || room.teacherName || ""
       });
     }
   } catch {
@@ -3724,6 +3734,14 @@ async function assignStudentToClassroom(studentId, classId) {
     classCode: classroom.classCode || null,
     classType: classroom.classType || "",
     teacherName: classroom.teacherName || "",
+    // Students can be in several classes; the extension follows whichever
+    // class has its teacher live.
+    [`classes/${classId}`]: {
+      className: classroom.className || classroom.classType || "Class",
+      classType: classroom.classType || "",
+      teacherName: classroom.teacherName || userProfile?.displayName || "",
+      joinedAt: Date.now()
+    },
     updatedAt: Date.now()
   });
 }
