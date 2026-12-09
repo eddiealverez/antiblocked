@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Projector · AntiBlocked</title>
+  <link rel="icon" type="image/png" href="./assets/favicon.png">
+  <link rel="stylesheet" href="./engage/lessons.css?v=20261208a">
+  <link rel="stylesheet" href="./engage/projector.css?v=20261208a">
+</head>
+<body>
+  <!-- The classroom board view of a live lesson. Never shows student names. -->
+  <header class="pj-bar">
+    <img src="./assets/logo.png" alt="AntiBlocked" class="pj-logo">
+    <div class="pj-title"><strong id="pj-lesson">Lesson</strong><span id="pj-step"></span></div>
+    <div class="pj-count" id="pj-count"></div>
+    <button id="pj-full" class="pj-btn" type="button">Full screen</button>
+  </header>
+  <main id="pj-main" class="pj-main">
+    <div class="pj-wait"><h1>Waiting for a lesson…</h1><p>Start a lesson from the Lessons page and it shows up here.</p></div>
+  </main>
+  <script type="module" src="./engage/projector.js?v=20261208a"></script>
+</body>
+</html>

@@ -16,7 +16,8 @@ import {
   push,
   query,
   orderByChild,
-  equalTo
+  equalTo,
+  onDisconnect
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 import { firebaseConfig } from "./firebase-config.js";
 import { normalizeSlug, slugProblem, suggestSlug, slugFromLocation, districtUrl } from "./district-address.js";
@@ -40,7 +41,7 @@ const db = getDatabase(app);
 // Chat and Class Tools (engage/). Created once the page's helpers exist.
 let engage = { setClass() {}, setRoster() {}, onTab() {}, openChat() {} };
 queueMicrotask(() => {
-  engage = createEngage({ db, toast: showToast, askText });
+  engage = createEngage({ db, toast: showToast, askText, getUid: () => currentUser?.uid, getTeacherName: () => userProfile?.displayName || "" });
 });
 
 // On a district's own address (crsd.antiblocked.com) the sign-in page carries the
@@ -199,7 +200,7 @@ const tabsTab = document.getElementById("tabs-tab");
 const controlTab = document.getElementById("control-tab");
 const blockingTab = document.getElementById("blocking-tab");
 const historyTab = document.getElementById("history-tab");
-const TEACHER_EXTRA_TABS = [tabsTab, controlTab, blockingTab, historyTab, document.getElementById("chat-tab"), document.getElementById("classtools-tab")];
+const TEACHER_EXTRA_TABS = [tabsTab, controlTab, blockingTab, historyTab, document.getElementById("chat-tab"), document.getElementById("classtools-tab"), document.getElementById("lessons-tab")];
 const topbarClock = document.getElementById("topbar-clock");
 const userAvatar = document.getElementById("user-avatar");
 const welcomeProgressBar = document.getElementById("welcome-progress-bar");
@@ -3563,31 +3564,61 @@ function cleanupAdminWatchers() {
   districtStudentsCache = {};
 }
 
+// The teacher stays live while the dashboard is open, even in a background tab.
+// Chrome slows timers in hidden tabs to about once a minute, so students treat a
+// class as live for a few minutes after the last beat; closing the tab or losing
+// the connection marks it offline at once through onDisconnect.
+let heartbeatClassId = null;
 function startTeacherHeartbeat(activeClassId) {
   const classId = activeClassId || userProfile?.activeClassId || userProfile?.classId;
   if (!userProfile || userProfile.role !== "teacher" || !classId) return;
   stopTeacherHeartbeat();
+  heartbeatClassId = classId;
   setTeacherOnlineStatus(true, classId);
   teacherHeartbeatTimer = setInterval(() => {
     setTeacherOnlineStatus(true, classId);
   }, 15000);
 }
 
+document.addEventListener("visibilitychange", () => {
+  // Back on the tab: beat right away instead of waiting for a slowed timer.
+  if (heartbeatClassId && teacherHeartbeatTimer) setTeacherOnlineStatus(true, heartbeatClassId);
+});
+
 function stopTeacherHeartbeat() {
   if (teacherHeartbeatTimer) {
     clearInterval(teacherHeartbeatTimer);
     teacherHeartbeatTimer = null;
   }
-  const classId = userProfile?.activeClassId || userProfile?.classId;
+  const classId = heartbeatClassId || userProfile?.activeClassId || userProfile?.classId;
+  heartbeatClassId = null;
   if (userProfile?.role === "teacher" && classId) {
     setTeacherOnlineStatus(false, classId);
   }
 }
 
+const disconnectArmed = new Set();
+async function armDisconnect(path) {
+  if (disconnectArmed.has(path)) return;
+  disconnectArmed.add(path);
+  try {
+    await onDisconnect(ref(db, path)).update({ online: false });
+  } catch {
+    disconnectArmed.delete(path);
+  }
+}
+async function disarmDisconnect(path) {
+  if (!disconnectArmed.delete(path)) return;
+  await onDisconnect(ref(db, path)).cancel().catch(() => {});
+}
+
 async function setTeacherOnlineStatus(online, classId) {
   if (!userProfile || userProfile.role !== "teacher" || !classId) return;
   try {
-    await update(ref(db, `classrooms/${classId}/teacherStatus`), {
+    const statusPath = `classrooms/${classId}/teacherStatus`;
+    if (online) await armDisconnect(statusPath);
+    else await disarmDisconnect(statusPath);
+    await update(ref(db, statusPath), {
       online,
       lastSeen: Date.now(),
       teacherName: userProfile.displayName || "",
@@ -3600,7 +3631,10 @@ async function setTeacherOnlineStatus(online, classId) {
       || (classRefPath.endsWith(`/${classId}`) ? classroomData : null) || {};
     const districtId = room.districtId || classroomData?.districtId || userProfile.districtId;
     if (districtId) {
-      await update(ref(db, `districtOnline/${districtId}/${classId}`), {
+      const onlinePath = `districtOnline/${districtId}/${classId}`;
+      if (online) await armDisconnect(onlinePath);
+      else await disarmDisconnect(onlinePath);
+      await update(ref(db, onlinePath), {
         online,
         lastSeen: Date.now(),
         className: room.className || room.classType || "Class",
