@@ -19,6 +19,7 @@ export function createChat({ db, root, toast, askText, navBadge, isVisible }) {
         </label>
       </div>
     </div>
+    <p class="eg-district-off">Your district has turned student chat off. Students can read past messages but can't send new ones.</p>
     <section class="card empty-hero eg-none hidden" data-eg-none>
       <h3>Open one class to chat</h3>
       <p>Chat works one class at a time. Switch to a single class from the class picker.</p>

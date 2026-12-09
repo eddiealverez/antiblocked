@@ -20,10 +20,10 @@
     })();
   </script>
   <link rel="stylesheet" href="./styles.css?v=20260916d">
-  <link rel="stylesheet" href="./dashboard.css?v=20261208d">
+  <link rel="stylesheet" href="./dashboard.css?v=20261208f">
   <link rel="stylesheet" href="./engage/engage.css?v=20261208b">
   <link rel="stylesheet" href="./engage/lessons.css?v=20261208a">
-  <link rel="stylesheet" href="./landing.css?v=20261208d">
+  <link rel="stylesheet" href="./landing.css?v=20261208f">
 </head>
 <body>
   <div id="auth-view" class="lp">
@@ -77,6 +77,7 @@
             <input id="auth-email-input" type="email" placeholder="you@school.edu" autocomplete="email">
             <label for="auth-password-input">Password</label>
             <input id="auth-password-input" type="password" placeholder="Enter password" autocomplete="current-password">
+            <label class="lp-remember"><input id="auth-remember" type="checkbox" checked><span>Remember me on this device</span></label>
             <button id="auth-login-btn" class="lp-btn lp-btn-primary lp-btn-block" type="button">Sign in</button>
             <p id="auth-status" aria-live="polite"></p>
             <p class="lp-signin-foot lp-main-only">New district? <a href="./subscription.html">Create an account</a></p>
@@ -201,11 +202,47 @@
           <a href="#features">Features</a>
           <a href="./subscription.html">Pricing</a>
           <a href="./contact-sales.html">Contact sales</a>
-          <a href="#auth-login-card">Sign in</a>
+          <a href="#" data-open-finder>Sign in</a>
         </nav>
         <small>© 2026 AntiBlocked</small>
       </div>
     </footer>
+
+    <!-- Main site Sign in: find your district and go to its own sign-in page -->
+    <div id="district-finder" class="lp-finder hidden" role="dialog" aria-modal="true" aria-labelledby="finder-title">
+      <div class="lp-finder-card">
+        <button class="lp-finder-close" type="button" data-finder-close aria-label="Close"><svg class="ico"><use href="#i-x"/></svg></button>
+        <div id="finder-search">
+          <h2 id="finder-title">Sign in</h2>
+          <p class="lp-finder-sub">Find your school district to go to its sign-in page.</p>
+          <label for="finder-input">School district</label>
+          <div class="lp-finder-input">
+            <svg class="ico"><use href="#i-search"/></svg>
+            <input id="finder-input" type="search" placeholder="District name or web address" autocomplete="off" spellcheck="false">
+          </div>
+          <ul id="finder-results" class="lp-finder-results" role="listbox" aria-label="Districts"></ul>
+          <p id="finder-empty" class="lp-finder-empty"></p>
+          <div class="lp-finder-foot">
+            <span>New district? <a href="./subscription.html">Create an account</a></span>
+            <button id="finder-email-btn" class="lp-link-btn" type="button">Sign in with email instead</button>
+          </div>
+          <p class="lp-finder-note">Students don't sign in here: they use the AntiBlocked extension.</p>
+        </div>
+        <div id="finder-going" class="lp-finder-going hidden" aria-live="polite">
+          <span id="finder-going-mark" class="lp-finder-mark big"></span>
+          <p class="lp-finder-kicker">Taking you to your district</p>
+          <h2 id="finder-going-name">Your district</h2>
+          <p id="finder-going-host" class="lp-finder-host"></p>
+          <span class="lp-finder-spinner" aria-hidden="true"></span>
+          <button id="finder-go-now" class="lp-btn lp-btn-primary lp-btn-block" type="button">Continue</button>
+          <button id="finder-other" class="lp-link-btn" type="button">Choose a different district</button>
+        </div>
+        <div class="lp-finder-email">
+          <button id="finder-back" class="lp-link-btn" type="button">← Find your district</button>
+          <div id="finder-email-slot"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -321,6 +358,8 @@
           <button class="admin-nav-btn" type="button" data-admin-view="overview"><svg class="ico"><use href="#i-grid"/></svg><span>Overview</span></button>
           <button class="admin-nav-btn" type="button" data-admin-view="people"><svg class="ico"><use href="#i-students"/></svg><span>People</span><span class="nav-badge hidden" data-admin-count="people"></span></button>
           <button class="admin-nav-btn" type="button" data-admin-view="classrooms"><svg class="ico"><use href="#i-screens"/></svg><span>Classrooms</span></button>
+          <button class="admin-nav-btn" type="button" data-admin-view="schools"><svg class="ico"><use href="#i-building"/></svg><span>Schools</span></button>
+          <button class="admin-nav-btn" type="button" data-admin-view="settings"><svg class="ico"><use href="#i-settings"/></svg><span>Settings</span></button>
           <button class="admin-nav-btn" type="button" data-admin-view="students"><svg class="ico"><use href="#i-students"/></svg><span>Students</span><span class="nav-badge hidden" data-admin-count="students"></span></button>
           <button class="admin-nav-btn" type="button" data-admin-view="policies"><svg class="ico"><use href="#i-shield"/></svg><span>Policies</span></button>
           <button class="admin-nav-btn owner-only hidden" type="button" data-admin-view="districts"><svg class="ico"><use href="#i-building"/></svg><span>Districts</span><span class="nav-badge hidden" data-admin-count="districts"></span></button>
@@ -737,6 +776,8 @@
               <nav class="admin-views-nav" role="tablist" aria-label="District admin sections">
                 <button class="admin-view-tab active" type="button" role="tab" data-admin-view="overview">Overview</button>
                 <button class="admin-view-tab" type="button" role="tab" data-admin-view="people">People<span class="admin-count hidden" data-admin-count="people"></span></button>
+                <button class="admin-view-tab" type="button" role="tab" data-admin-view="schools">Schools</button>
+                <button class="admin-view-tab" type="button" role="tab" data-admin-view="settings">Settings</button>
                 <button class="admin-view-tab" type="button" role="tab" data-admin-view="classrooms">Classrooms</button>
                 <button class="admin-view-tab" type="button" role="tab" data-admin-view="students">Students<span class="admin-count hidden" data-admin-count="students"></span></button>
                 <button class="admin-view-tab" type="button" role="tab" data-admin-view="policies">Policies</button>
@@ -832,6 +873,16 @@
                   </div>
                   <div id="district-invite-links" class="admin-list district-admin-table-list"></div>
                 </section>
+              </div>
+
+              <!-- SCHOOLS -->
+              <div class="admin-view hidden" data-admin-view-panel="schools">
+                <div id="schools-root" class="sc-root"></div>
+              </div>
+
+              <!-- DISTRICT SETTINGS -->
+              <div class="admin-view hidden" data-admin-view-panel="settings">
+                <div id="district-settings-root"></div>
               </div>
 
               <!-- CLASSROOMS -->
@@ -1190,6 +1241,6 @@
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=20261208i"></script>
+  <script type="module" src="./app.js?v=20261208k"></script>
 </body>
 </html>

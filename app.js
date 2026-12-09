@@ -3,7 +3,10 @@ import {
   getAuth,
   signInWithEmailAndPassword,
   signOut,
-  onAuthStateChanged
+  onAuthStateChanged,
+  setPersistence,
+  browserLocalPersistence,
+  browserSessionPersistence
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
 import {
   getDatabase,
@@ -22,6 +25,9 @@ import {
 import { firebaseConfig } from "./firebase-config.js";
 import { normalizeSlug, slugProblem, suggestSlug, slugFromLocation, districtUrl } from "./district-address.js";
 import { createEngage } from "./engage/index.js";
+import { initDistrictFinder, rememberDistrict, forgetDistrict } from "./district-finder.js";
+import { createSchools } from "./schools.js";
+import { createDistrictSettings, helpHtml } from "./district-settings.js";
 import { emoji } from "./ab-emoji.js";
 
 // Render caches for the live views (see renderScreensGrid / renderClassroomViews).
@@ -40,8 +46,13 @@ const auth = getAuth(app);
 const db = getDatabase(app);
 // Chat and Class Tools (engage/). Created once the page's helpers exist.
 let engage = { setClass() {}, setRoster() {}, onTab() {}, openChat() {} };
+// Schools (admins): created the same way.
+let schools = { setDistrict() {}, setPeople() {} };
+let districtSettings = { setDistrict() {} };
 queueMicrotask(() => {
   engage = createEngage({ db, toast: showToast, askText, getUid: () => currentUser?.uid, getTeacherName: () => userProfile?.displayName || "" });
+  schools = createSchools({ db, root: document.getElementById("schools-root"), toast: showToast, askText });
+  districtSettings = createDistrictSettings({ db, root: document.getElementById("district-settings-root"), toast: showToast, getUid: () => currentUser?.uid, onSaved: onDistrictProfileSaved });
 });
 
 // On a district's own address (crsd.antiblocked.com) the sign-in page carries the
@@ -317,10 +328,19 @@ settingsToggles.forEach((toggle) => {
   });
 });
 
-authTopSigninBtn?.addEventListener("click", () => {
-  document.getElementById("auth-login-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
-  authEmailInput?.focus();
-});
+// Main site: Sign in finds your district (or goes straight to the one you used).
+// District pages show their own sign-in form.
+const districtFinder = hostSlug ? null : initDistrictFinder({ db, openButton: authTopSigninBtn });
+document.querySelectorAll("[data-open-finder]").forEach((link) => link.addEventListener("click", (event) => {
+  event.preventDefault();
+  districtFinder?.open();
+}));
+if (hostSlug) {
+  authTopSigninBtn?.addEventListener("click", () => {
+    document.getElementById("auth-login-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    authEmailInput?.focus();
+  });
+}
 authLoginBtn?.addEventListener("click", handleEmailPasswordLogin);
 authPasswordInput?.addEventListener("keydown", (event) => {
   if (event.key === "Enter") {
@@ -328,6 +348,8 @@ authPasswordInput?.addEventListener("keydown", (event) => {
   }
 });
 logoutBtn.addEventListener("click", async () => {
+  // Signing out on purpose: the main site stops sending you to your district.
+  forgetDistrict();
   await signOut(auth);
 });
 completeSetupBtn.addEventListener("click", createClassroomForTeacher);
@@ -423,7 +445,7 @@ districtRosterSearch?.addEventListener("input", () => {
 });
 
 // ---- District admin views (Overview, People, Classrooms, Students, Policies, Districts)
-const ADMIN_VIEWS = ["overview", "people", "classrooms", "students", "policies", "districts"];
+const ADMIN_VIEWS = ["overview", "people", "schools", "classrooms", "students", "policies", "settings", "districts"];
 let currentAdminView = "overview";
 try {
   const saved = sessionStorage.getItem("antiblocked.adminView");
@@ -639,6 +661,9 @@ onAuthStateChanged(auth, async (user) => {
   }
 
   if (hostSlug && !(await allowedOnDistrictPage(user))) return;
+  // Remembered: the main site's Sign in sends you back here, and this page
+  // signs you in by itself (the session is kept on this device).
+  if (hostSlug && readRememberChoice()) rememberDistrict(hostSlug);
 
   authView.classList.add("hidden");
   appView.classList.remove("hidden");
@@ -666,7 +691,11 @@ async function handleEmailPasswordLogin() {
   }
 
   setAuthMessage("Signing in...");
+  const remember = document.getElementById("auth-remember")?.checked !== false;
+  saveRememberChoice(remember);
   try {
+    // Remembered sign-ins last on this device; otherwise until the browser closes.
+    await setPersistence(auth, remember ? browserLocalPersistence : browserSessionPersistence);
     await signInWithEmailAndPassword(auth, email, password);
     setAuthMessage("");
   } catch (error) {
@@ -1022,6 +1051,7 @@ async function mountAdminPanel(profile) {
 
   stopUsersWatcher = onValue(districtScopedRef("users"), (snapshot) => {
     usersCache = snapshot.val() || {};
+    schools.setPeople(usersCache);
     renderAdminStats();
     renderDistrictInsights();
     renderSuperAdminConsole();
@@ -1048,6 +1078,8 @@ function renderAdminStats() {
   const districtEntries = Object.entries(districtsCache || {});
   const pendingCount = Object.keys(pendingCache || {}).length;
   const scopeDistrictId = getAdminScopeDistrictId();
+  schools.setDistrict(scopeDistrictId || "");
+  districtSettings.setDistrict(scopeDistrictId || "", scopeDistrictId ? districtsCache[scopeDistrictId] : null);
 
   const teacherCount = Object.values(usersCache || {}).filter((user) => {
     if (!(user?.approved && user?.role === "teacher")) return false;
@@ -2230,7 +2262,7 @@ function renderDistrictClassrooms() {
       left.innerHTML = `
         <div class="admin-row-title">${room.className || room.classType || "Class"}</div>
         <div class="admin-row-subtitle">${room.teacherName || "Unknown Teacher"} · Code: ${room.classCode || "N/A"}</div>
-        <div class="admin-row-subtitle">${room.districtName || "No district"}</div>
+        <div class="admin-row-subtitle">${esc(schoolOfTeacher(room.teacherId) || room.districtName || "No district")}</div>
       `;
       const openBtn = document.createElement("button");
       openBtn.className = "btn primary";
@@ -2420,6 +2452,7 @@ async function createDistrict() {
     } else {
       await update(ref(db), {
         [`districtSlugs/${slug}`]: { districtId, name, ownerUid: currentUser.uid, createdAt: Date.now() },
+        [`districtDirectory/${slug}`]: { districtId, name },
         [`districts/${districtId}/slug`]: slug
       });
     }
@@ -2738,10 +2771,20 @@ function watchTeacherDistrict() {
     if (district) {
       districtsCache[userProfile.districtId] = district;
     }
+    applyDistrictFeatures(district?.features || {});
     if (classroomData && !viewingAllClassrooms) {
       renderClassroomViews();
     }
   });
+}
+
+// Features the district turned off disappear from the teacher dashboard too.
+function applyDistrictFeatures(features) {
+  document.body.classList.toggle("feat-no-lessons", features.lessons === false);
+  document.body.classList.toggle("feat-no-chat", features.studentChat === false);
+  if (features.lessons === false && document.querySelector('[data-tab="lessons"].active')) {
+    document.querySelector('[data-tab="screens"], .tab-btn:not(.hidden)')?.click();
+  }
 }
 
 function watchTeacherClasses() {
@@ -2994,7 +3037,9 @@ async function createClassFromPicker() {
       blockedDomains: [],
       blockedCategories: [],
       allowedLinks: [RESTRICTED_DISTRICT_DOMAIN],
-      showScreenWatchStatus: false,
+      // The district's defaults for new classes.
+      chatEnabled: districtsCache[userProfile.districtId]?.classDefaults?.chatEnabled !== false,
+      showScreenWatchStatus: districtsCache[userProfile.districtId]?.classDefaults?.showScreenWatchStatus === true,
       testModeEnabled: false,
       testModeAllowedLinks: []
     },
@@ -3503,6 +3548,8 @@ async function copyClassCode() {
 }
 
 function cleanupAllWatchers() {
+  schools.setDistrict("");
+  districtSettings.setDistrict("", null);
   if (stopUserWatcher) {
     stopUserWatcher();
     stopUserWatcher = null;
@@ -3669,6 +3716,15 @@ function setAuthError(error) {
   const code = error?.code || "unknown";
   const message = error?.message || "Authentication failed.";
   setAuthMessage(`${message} (${code})`);
+}
+
+function saveRememberChoice(remember) {
+  try { localStorage.setItem("antiblocked.rememberMe", remember ? "1" : "0"); } catch { /* private mode */ }
+  if (!remember) forgetDistrict();
+}
+
+function readRememberChoice() {
+  try { return localStorage.getItem("antiblocked.rememberMe") !== "0"; } catch { return true; }
 }
 
 function setAuthMessage(message) {
@@ -5119,11 +5175,41 @@ async function loadDistrictBrand(slug) {
   }
   markEl.textContent = districtInitials(brand.name);
   markEl.classList.toggle("is-long", markEl.textContent.length > 3);
+  applyDistrictBrand(card, markEl, brand);
   nameEl.textContent = brand.name || "Your district";
   document.title = `${brand.name || "District"} · Sign in · AntiBlocked`;
   const sub = card.querySelector(".lp-signin-sub");
   if (sub) sub.textContent = `Teachers and administrators at ${brand.name || "your district"}`;
   return brand;
+}
+
+// The district's own logo, color and words on its sign-in page.
+function applyDistrictBrand(card, markEl, brand) {
+  if (typeof brand.logo === "string" && brand.logo.startsWith("data:image/")) {
+    const img = document.createElement("img");
+    img.src = brand.logo;
+    img.alt = "";
+    markEl.replaceChildren(img);
+    markEl.classList.add("has-logo");
+  }
+  if (/^#[0-9a-f]{6}$/i.test(brand.color || "")) {
+    card.style.setProperty("--dc", brand.color);
+    card.classList.add("has-color");
+    if (!brand.logo) markEl.style.background = brand.color;
+  }
+  if (brand.message) {
+    const msg = document.createElement("p");
+    msg.className = "lp-district-msg";
+    msg.textContent = brand.message;
+    card.querySelector(".lp-signin-sub")?.after(msg);
+  }
+  if (brand.emailHint) document.getElementById("auth-email-input")?.setAttribute("placeholder", brand.emailHint);
+  if (brand.help) {
+    const help = document.createElement("p");
+    help.className = "lp-signin-foot lp-district-only lp-district-helpline";
+    help.innerHTML = `Need help signing in? ${helpHtml(brand.help)}`;
+    card.querySelector(".lp-signin-foot.lp-district-only")?.before(help);
+  }
 }
 
 // Teachers and admins can only use their own district's sign-in page.
@@ -5155,6 +5241,44 @@ async function allowedOnDistrictPage(user) {
   return false;
 }
 
+// Districts that set their address before the Sign in search existed: add
+// them to the search list (and keep the name there current).
+const directoryChecked = new Set();
+async function listInDirectory(districtId, district) {
+  const slug = district?.slug;
+  if (!slug || directoryChecked.has(`${slug}:${district.name}`)) return;
+  directoryChecked.add(`${slug}:${district.name}`);
+  try {
+    const entry = (await get(ref(db, `districtDirectory/${slug}`))).val();
+    const name = district.name || "District";
+    if (entry?.districtId === districtId && entry.name === name) return;
+    // Name only, so a logo icon already listed stays.
+    await update(ref(db), { [`districtDirectory/${slug}/districtId`]: districtId, [`districtDirectory/${slug}/name`]: name });
+  } catch {
+    // Not an admin of this district, or offline: nothing to do.
+  }
+}
+
+// After a rename, the copies of the district's name on people and classes follow.
+async function onDistrictProfileSaved({ districtId, name, renamed }) {
+  if (!renamed) return;
+  if (userProfile?.districtId === districtId) {
+    userProfile.districtName = name;
+    if (topbarRole) topbarRole.textContent = `Role: District Admin (${name})`;
+  }
+  const updates = {};
+  Object.entries(usersCache || {}).forEach(([uid, user]) => { if (user?.districtId === districtId) updates[`users/${uid}/districtName`] = name; });
+  Object.entries(classroomsCache || {}).forEach(([id, room]) => { if (room?.districtId === districtId) updates[`classrooms/${id}/districtName`] = name; });
+  try { if (Object.keys(updates).length) await update(ref(db), updates); } catch (error) { console.warn("District rename copies", error); }
+}
+
+// The school a teacher is sorted into, by name ("" when none).
+function schoolOfTeacher(uid) {
+  const user = usersCache?.[uid];
+  if (!user?.schoolId) return "";
+  return districtsCache?.[user.districtId]?.schools?.[user.schoolId]?.name || user.schoolName || "";
+}
+
 function renderDistrictAddress() {
   const card = document.getElementById("district-address-card");
   const chip = document.getElementById("district-address-link");
@@ -5167,6 +5291,7 @@ function renderDistrictAddress() {
     return;
   }
   const slug = district.slug || "";
+  listInDirectory(districtId, district);
   if (chip) {
     chip.classList.toggle("hidden", !slug);
     if (slug) {
@@ -5207,13 +5332,19 @@ async function saveDistrictAddress() {
   try {
     const taken = (await get(ref(db, `districtSlugs/${slug}`))).val();
     if (taken && taken.districtId !== districtId) return setAddressStatus(`${slug}.antiblocked.com is taken. Try another address.`, "bad");
+    const oldIcon = old ? ((await get(ref(db, `districtDirectory/${old}/icon`)).catch(() => null))?.val() || "") : "";
     if (old && !window.confirm(`Move your sign-in page from ${old}.antiblocked.com to ${slug}.antiblocked.com? The old address stops working right away.`)) return;
 
     const updates = {
-      [`districtSlugs/${slug}`]: { districtId, name: district.name || "District", ownerUid: currentUser?.uid || "", createdAt: Date.now() },
+      // The sign-in page's logo, color and words move with the address.
+      [`districtSlugs/${slug}`]: { districtId, name: district.name || "District", ownerUid: currentUser?.uid || "", createdAt: Date.now(), ...(district.brand || {}) },
+      [`districtDirectory/${slug}`]: { districtId, name: district.name || "District", ...(oldIcon ? { icon: oldIcon } : {}) },
       [`districts/${districtId}/slug`]: slug
     };
-    if (old) updates[`districtSlugs/${old}`] = null;
+    if (old) {
+      updates[`districtSlugs/${old}`] = null;
+      updates[`districtDirectory/${old}`] = null;
+    }
     await update(ref(db), updates);
     await push(ref(db, `districtLogs/${districtId}`), {
       action: "district_address_changed",

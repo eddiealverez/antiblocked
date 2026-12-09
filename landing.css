@@ -555,3 +555,87 @@ body:has(#auth-view:not(.hidden)) {
 #auth-view .lp-district-mark.is-long { font-size: 14px; letter-spacing: 0; }
 #auth-view .lp-district-help { margin: 0 0 4px; font-size: 14px; line-height: 1.5; color: var(--text-2); }
 #auth-view .lp-district-help a { color: var(--brand-text); font-weight: 600; }
+
+/* ---------- Main site: no sign-in form on the page, a district search instead ---------- */
+html:not(.district-host) #auth-view .lp-hero-grid { grid-template-columns: minmax(0, 1fr); }
+html:not(.district-host) #auth-view .lp-hero-copy { max-width: 760px; }
+html:not(.district-host) #auth-view .lp-hero > .lp-wrap > #auth-login-card { display: none; }
+body.lp-modal-open { overflow: hidden; }
+
+.lp-finder {
+  position: fixed; inset: 0; z-index: 100;
+  display: grid; place-items: start center;
+  padding: 10vh 16px 24px;
+  background: rgba(20, 20, 24, 0.42);
+  backdrop-filter: blur(3px);
+  overflow-y: auto;
+  animation: lp-fade .15s ease;
+}
+.lp-finder.hidden { display: none; }
+@keyframes lp-fade { from { opacity: 0; } }
+.lp-finder-card {
+  position: relative; width: min(460px, 100%);
+  padding: 30px; border-radius: 18px;
+  background: var(--surface); border: 1px solid var(--border);
+  box-shadow: 0 24px 64px rgba(16, 16, 20, 0.25);
+  animation: ab-pop .2s ease both;
+}
+.lp-finder-close { position: absolute; top: 14px; right: 14px; display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 9px; background: transparent; color: var(--muted); cursor: pointer; }
+.lp-finder-close:hover { background: var(--surface-3, #f0f0f2); color: var(--text); }
+.lp-finder-close .ico { width: 18px; height: 18px; }
+.lp-finder h2 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.lp-finder-sub { margin: 6px 0 18px; color: var(--muted); font-size: 14.5px; }
+.lp-finder label[for="finder-input"] { display: block; margin-bottom: 6px; font-size: 13px; font-weight: 600; color: var(--text-2); }
+.lp-finder-input { position: relative; }
+.lp-finder-input .ico { position: absolute; left: 12px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--faint, #8e8e93); pointer-events: none; }
+.lp-finder-input input {
+  width: 100%; min-height: 46px; margin: 0; padding: 10px 12px 10px 40px;
+  border: 1px solid var(--border-strong); border-radius: 10px; background: var(--surface);
+  color: var(--text); font: 400 15.5px/1.4 var(--font); outline: none;
+}
+.lp-finder-input input:focus { border-color: var(--brand); box-shadow: var(--ring); }
+.lp-finder-results { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; max-height: 340px; overflow-y: auto; }
+.lp-finder-results a { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 11px; color: var(--text); text-decoration: none; border: 1px solid transparent; }
+.lp-finder-results a:hover, .lp-finder-results a.on { background: var(--brand-tint); border-color: rgba(239, 52, 52, 0.25); }
+.lp-finder-results a > span:nth-child(2) { flex: 1; min-width: 0; display: grid; }
+.lp-finder-results strong { font-size: 14.5px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lp-finder-results small { color: var(--muted); font: 500 12.5px/1.3 var(--mono, monospace); }
+.lp-finder-results .ico { width: 16px; height: 16px; color: var(--faint, #8e8e93); }
+.lp-finder-mark { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--text); color: #fff; font: 700 13px/1 var(--font); letter-spacing: 0.02em; }
+.lp-finder-mark.big { width: 56px; height: 56px; border-radius: 14px; font-size: 18px; margin: 0 auto; }
+.lp-finder-empty { margin: 14px 0 0; color: var(--muted); font-size: 13.5px; text-align: center; }
+.lp-finder-foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); font-size: 13.5px; color: var(--muted); }
+.lp-finder-foot a { color: var(--brand-text); font-weight: 600; }
+.lp-finder-note { margin: 12px 0 0; color: var(--faint, #8e8e93); font-size: 12.5px; text-align: center; }
+.lp-link-btn { padding: 0; border: 0; background: none; color: var(--brand-text); font: 600 13.5px/1.4 var(--font); cursor: pointer; }
+.lp-link-btn:hover { text-decoration: underline; }
+.lp-finder-going { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 8px 0 0; }
+.lp-finder-kicker { margin: 12px 0 0; color: var(--muted); font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.lp-finder-host { margin: 0 0 6px; color: var(--muted); font: 500 13px/1.3 var(--mono, monospace); }
+.lp-finder-going .lp-btn-block { width: 100%; margin-top: 10px; }
+.lp-finder-going .lp-link-btn { margin-top: 10px; }
+.lp-finder-spinner { width: 22px; height: 22px; margin: 8px 0 0; border: 3px solid var(--border); border-top-color: var(--brand); border-radius: 50%; animation: lp-spin .8s linear infinite; }
+@keyframes lp-spin { to { transform: rotate(360deg); } }
+.lp-finder-email { display: none; }
+.lp-finder.show-email #finder-search, .lp-finder.show-email #finder-going { display: none; }
+.lp-finder.show-email .lp-finder-email { display: block; }
+.lp-finder.show-email #auth-login-card { display: block; padding: 0; margin-top: 12px; border: 0; box-shadow: none; animation: none; }
+.lp-finder #auth-login-card .lp-main-only { display: none; }
+
+/* Remember me */
+#auth-view .lp-signin label.lp-remember { display: flex; align-items: center; gap: 8px; margin: 14px 0 16px; font-weight: 500; cursor: pointer; }
+#auth-view .lp-signin label.lp-remember input { width: 16px; height: 16px; min-height: 0; padding: 0; accent-color: var(--brand); box-shadow: none; }
+
+/* ---------- District branding (logo, color, words) ---------- */
+#auth-view .lp-district-mark.has-logo,
+#auth-view .lp-finder-mark.has-logo { background: #fff; border: 1px solid var(--border); overflow: hidden; }
+#auth-view .lp-district-mark.has-logo img,
+#auth-view .lp-finder-mark.has-logo img { width: 100%; height: 100%; object-fit: contain; }
+#auth-view .lp-signin.has-color #auth-login-btn { background: var(--dc); border-color: var(--dc); }
+#auth-view .lp-signin.has-color #auth-login-btn:hover { background: color-mix(in srgb, var(--dc) 86%, #000); border-color: color-mix(in srgb, var(--dc) 86%, #000); box-shadow: none; }
+#auth-view .lp-signin.has-color input:focus { border-color: var(--dc); box-shadow: 0 0 0 3px color-mix(in srgb, var(--dc) 18%, transparent); }
+#auth-view .lp-signin.has-color input[type="checkbox"] { accent-color: var(--dc); }
+#auth-view .lp-signin.has-color .lp-signin-foot a { color: var(--dc); }
+#auth-view .lp-district-msg { margin: -6px 0 16px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2, #f6f6f8); font-size: 14px; line-height: 1.45; color: var(--text-2); white-space: pre-line; }
+#auth-view .lp-signin.has-color .lp-district-msg { background: color-mix(in srgb, var(--dc) 8%, #fff); }
+#auth-view .lp-district-helpline a { font-weight: 600; }
