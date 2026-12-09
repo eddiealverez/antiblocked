@@ -560,7 +560,7 @@ body:has(#auth-view:not(.hidden)) {
 html:not(.district-host) #auth-view .lp-hero-grid { grid-template-columns: minmax(0, 1fr); }
 html:not(.district-host) #auth-view .lp-hero-copy { max-width: 760px; }
 html:not(.district-host) #auth-view .lp-hero > .lp-wrap > #auth-login-card { display: none; }
-body.lp-modal-open { overflow: hidden; }
+body.lp-modal-open:has(#auth-view:not(.hidden)) { overflow: hidden; }
 
 .lp-finder {
   position: fixed; inset: 0; z-index: 100;

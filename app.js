@@ -665,6 +665,10 @@ onAuthStateChanged(auth, async (user) => {
   // signs you in by itself (the session is kept on this device).
   if (hostSlug && readRememberChoice()) rememberDistrict(hostSlug);
 
+  // Signed in from the district search's email form: close it, or the page
+  // stays scroll-locked behind it.
+  districtFinder?.close();
+  document.body.classList.remove("lp-modal-open");
   authView.classList.add("hidden");
   appView.classList.remove("hidden");
   userPill.textContent = user.email;

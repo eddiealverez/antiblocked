@@ -1446,6 +1446,8 @@ body:has(#app-view:not(.hidden)) {
 
 #app-view .district-admin-shell,
 #app-view .district-admin-main { display: block; margin: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
+/* clip, not hidden: hidden makes a scroll box and the Settings preview can't stay in view. */
+#app-view .district-admin-shell { overflow: visible; overflow-x: clip; }
 #app-view .scope-line { margin: 0 0 6px; }
 
 #app-view .super-admin-console {
@@ -2455,7 +2457,7 @@ body.feat-no-chat #app-view .eg-switch-row { opacity: .5; pointer-events: none; 
 /* ---------- District settings ---------- */
 #app-view .ds-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
 #app-view .ds-col { display: grid; gap: 16px; min-width: 0; }
-#app-view .ds-preview-col { position: sticky; top: 16px; gap: 8px; }
+#app-view .ds-preview-col { position: sticky; top: 76px; gap: 8px; }
 #app-view .ds-preview-label { margin: 0; font: 600 12px/1 var(--font); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 #app-view .ds-input { width: 100%; margin: 0 0 12px; padding: 9px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); font: 400 14px/1.4 var(--font); resize: vertical; }
 #app-view .ds-input:focus { outline: none; border-color: var(--brand); box-shadow: var(--ring); }
