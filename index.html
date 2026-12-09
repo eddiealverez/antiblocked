@@ -1089,8 +1089,13 @@
         <h3>Test Mode</h3>
         <button id="close-test-mode-btn" class="btn">Close</button>
       </div>
-      <p class="form-help">Add up to 10 links that stay allowed during Test Mode. All other tabs will redirect to the blocked page.</p>
+      <p class="form-help">Add up to 10 sites or pages students can use. Everything else is blocked: every other website, new tabs, Chrome settings and other extensions. Google and Microsoft sign-in pages stay open so students can log in to the test.</p>
+      <p class="form-help">A site (<code>desmos.com</code>) allows every page on it. A page (<code>docs.google.com/forms/d/abc</code>) allows only that page.</p>
       <div id="test-mode-links" class="test-mode-links"></div>
+      <div class="district-toggle-row">
+        <label for="test-mode-apps-toggle" class="district-toggle-label">Block other apps on Chromebooks<span class="form-help" style="display:block;margin:2px 0 0">Opening any app outside Chrome covers the screen with the blocked page.</span></label>
+        <label class="switch"><input id="test-mode-apps-toggle" type="checkbox" checked><span class="slider"></span></label>
+      </div>
       <div class="row-between">
         <button id="disable-test-mode-btn" class="btn danger">Disable</button>
         <button id="enable-test-mode-btn" class="btn primary">Enable</button>
@@ -1181,6 +1186,6 @@
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=20261208d"></script>
+  <script type="module" src="./app.js?v=20261208e"></script>
 </body>
 </html>

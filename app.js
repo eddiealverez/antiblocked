@@ -2862,6 +2862,7 @@ function openTestModeModal() {
 
   const settings = classroomData?.settings || {};
   renderTestModeInputs(settings.testModeAllowedLinks || []);
+  document.getElementById("test-mode-apps-toggle").checked = settings.testModeBlockApps !== false;
   const enabled = Boolean(settings.testModeEnabled);
   enableTestModeBtn.textContent = enabled ? "Save Allowed Links" : "Enable";
   disableTestModeBtn.classList.toggle("hidden", !enabled);
@@ -2884,6 +2885,7 @@ async function setTestModeEnabled(enabled) {
   await update(ref(db, `${classRefPath}/settings`), {
     testModeEnabled: enabled,
     testModeAllowedLinks: links,
+    testModeBlockApps: document.getElementById("test-mode-apps-toggle").checked,
     updatedAt: Date.now()
   });
 
