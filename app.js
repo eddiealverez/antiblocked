@@ -22,9 +22,10 @@ import {
   equalTo,
   onDisconnect
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
-import { firebaseConfig } from "./firebase-config.js";
+import { firebaseConfig, apiBaseUrl } from "./firebase-config.js";
 import { normalizeSlug, slugProblem, suggestSlug, slugFromLocation, districtUrl } from "./district-address.js";
 import { createEngage } from "./engage/index.js";
+import { AI_TOOL_BY_ID } from "./engage/ai-tool-catalog.js";
 import { initDistrictFinder, rememberDistrict, forgetDistrict } from "./district-finder.js";
 import { createSchools } from "./schools.js";
 import { createDistrictSettings, helpHtml } from "./district-settings.js";
@@ -53,7 +54,14 @@ let districtSettings = { setDistrict() {} };
 // Co-teachers panel on the Students page.
 let coTeachersUi = { setClass() {} };
 queueMicrotask(() => {
-  engage = createEngage({ db, toast: showToast, askText, getUid: () => currentUser?.uid, getTeacherName: () => userProfile?.displayName || "" });
+  engage = createEngage({
+    db, toast: showToast, askText,
+    getUid: () => currentUser?.uid,
+    getTeacherName: () => userProfile?.displayName || "",
+    getIdToken: () => currentUser?.getIdToken() || null,
+    apiBase: String(apiBaseUrl || (/^https?:$/.test(location.protocol) ? location.origin : "")).replace(/\/+$/, ""),
+    openTab: (tab) => document.querySelector(`#teacher-nav [data-tab="${tab}"]`)?.click()
+  });
   schools = createSchools({ db, root: document.getElementById("schools-root"), toast: showToast, askText });
   coTeachersUi = createCoTeachers({
     db,
@@ -224,7 +232,7 @@ const tabsTab = document.getElementById("tabs-tab");
 const controlTab = document.getElementById("control-tab");
 const blockingTab = document.getElementById("blocking-tab");
 const historyTab = document.getElementById("history-tab");
-const TEACHER_EXTRA_TABS = [tabsTab, controlTab, blockingTab, historyTab, document.getElementById("chat-tab"), document.getElementById("classtools-tab"), document.getElementById("lessons-tab")];
+const TEACHER_EXTRA_TABS = [tabsTab, controlTab, blockingTab, historyTab, document.getElementById("chat-tab"), document.getElementById("classtools-tab"), document.getElementById("lessons-tab"), document.getElementById("aitools-tab")];
 const topbarClock = document.getElementById("topbar-clock");
 const userAvatar = document.getElementById("user-avatar");
 const welcomeProgressBar = document.getElementById("welcome-progress-bar");
@@ -1338,7 +1346,16 @@ function renderDistrictLogs() {
       teacher_unblock_revoked: ["Teacher revoked", "no"]
     };
     const tag = REQUEST_TAGS[entry?.action];
-    if (tag) {
+    if (entry?.action === "teacher_ai") {
+      // Teacher AI tool use: which tool and who, never the text.
+      row.classList.add("ai-log-row");
+      row.innerHTML = `
+      <div class="admin-row-main">
+        <div class="admin-row-title"><span class="ai-log-tag ok">Teacher AI</span>${esc(AI_TOOL_BY_ID[entry.tool]?.name || entry.tool || "AI tool")}</div>
+        <div class="admin-row-subtitle">Teacher: ${esc(entry.teacherName || "Teacher")} · ${esc(when)}${entry.redacted ? ` · ${Number(entry.redacted)} contact detail${entry.redacted === 1 ? "" : "s"} removed before sending` : ""}</div>
+      </div>
+    `;
+    } else if (tag) {
       const granted = entry.action === "ai_unblock" || entry.action === "teacher_unblock";
       const until = granted && entry.expiresAt ? ` · until ${new Date(entry.expiresAt).toLocaleDateString()}` : "";
       const proof = entry.proofImages ? ` · ${entry.proofImages} proof image${entry.proofImages === 1 ? "" : "s"}` : "";
@@ -2813,6 +2830,10 @@ function watchTeacherDistrict() {
 function applyDistrictFeatures(features) {
   document.body.classList.toggle("feat-no-lessons", features.lessons === false);
   document.body.classList.toggle("feat-no-chat", features.studentChat === false);
+  document.body.classList.toggle("feat-no-ai", features.teacherAi === false);
+  if (features.teacherAi === false && document.querySelector('[data-tab="aitools"].active')) {
+    document.querySelector('[data-tab="screens"], .tab-btn:not(.hidden)')?.click();
+  }
   if (features.lessons === false && document.querySelector('[data-tab="lessons"].active')) {
     document.querySelector('[data-tab="screens"], .tab-btn:not(.hidden)')?.click();
   }
@@ -4351,6 +4372,7 @@ function patchScreenCard(card, entry) {
         <div class="screen-chip-row">
           ${student.hand?.at ? `<span class="screen-chip hand" title="${esc(student.hand.note || "Needs help")}">${emoji("hand")} Hand up</span>` : ""}
           ${recentBlocked(student) ? `<span class="screen-chip blocked" title="${esc(student.lastBlocked.reason || "")}">Tried ${esc(student.lastBlocked.domain || "a blocked site")}</span>` : ""}
+          ${recentAiFlag(student) ? `<span class="screen-chip ai" title="${esc(aiFlagText(student.aiFlag.last))}">${emoji("robot")} AI alert${student.aiFlag.count > 1 ? ` ×${student.aiFlag.count}` : ""}</span>` : ""}
           <span class="screen-chip">${esc(viewingAllClassrooms ? className : (domain || "—"))}</span>
           <span class="screen-chip muted">${tabs.length} tab${tabs.length === 1 ? "" : "s"}</span>
         </div>`);
@@ -4833,6 +4855,43 @@ const aiModeSeg = document.getElementById("ai-mode-seg");
 const aiModeSub = document.getElementById("ai-mode-sub");
 const pulseFeedList = document.getElementById("pulse-feed-list");
 const pulseFeedCount = document.getElementById("pulse-feed-count");
+
+// Screens page layout: Live alerts collapse to the newest one, and the teacher picks
+// how big each student's screen is, so more students fit on the page.
+const pulseFeedToggle = document.getElementById("pulse-feed-toggle");
+const SCREEN_LAYOUT_KEY = "ab-screens-layout";
+const screenLayout = (() => {
+  try { return { size: "m", alertsOpen: false, ...JSON.parse(localStorage.getItem(SCREEN_LAYOUT_KEY) || "{}") }; }
+  catch { return { size: "m", alertsOpen: false }; }
+})();
+function applyScreenLayout() {
+  const size = ["s", "m", "l"].includes(screenLayout.size) ? screenLayout.size : "m";
+  screensGrid?.classList.remove("size-s", "size-m", "size-l");
+  screensGrid?.classList.add(`size-${size}`);
+  document.querySelectorAll("[data-screen-size]").forEach((btn) => {
+    btn.classList.toggle("active", btn.dataset.screenSize === size);
+    btn.setAttribute("aria-checked", String(btn.dataset.screenSize === size));
+  });
+  pulseEl?.querySelector(".pulse-feed")?.classList.toggle("collapsed", !screenLayout.alertsOpen);
+  if (pulseFeedToggle) {
+    pulseFeedToggle.textContent = screenLayout.alertsOpen ? "Show less" : "Show all";
+    pulseFeedToggle.setAttribute("aria-expanded", String(screenLayout.alertsOpen));
+  }
+}
+function saveScreenLayout(patch) {
+  Object.assign(screenLayout, patch);
+  try { localStorage.setItem(SCREEN_LAYOUT_KEY, JSON.stringify(screenLayout)); } catch {}
+  applyScreenLayout();
+}
+document.getElementById("screen-size-seg")?.addEventListener("click", (event) => {
+  const btn = event.target.closest("[data-screen-size]");
+  if (btn) saveScreenLayout({ size: btn.dataset.screenSize });
+});
+pulseFeedToggle?.addEventListener("click", () => {
+  saveScreenLayout({ alertsOpen: !screenLayout.alertsOpen });
+  renderPulseFeed();
+});
+applyScreenLayout();
 const focusModal = document.getElementById("focus-modal");
 const focusNameInput = document.getElementById("focus-name");
 const focusSitesInput = document.getElementById("focus-sites");
@@ -4863,6 +4922,17 @@ function agoText(at) {
   if (sec < 3600) return `${Math.round(sec / 60)}m ago`;
   if (sec < 86400) return `${Math.round(sec / 3600)}h ago`;
   return `${Math.round(sec / 86400)}d ago`;
+}
+
+// AI security: the extension sets aiFlag when a student tries an AI site or pastes a big block of text.
+const AI_FLAG_LABELS = { "ai-site": "Tried an AI site", "google-ai": "Tried Google AI", "ai-frame": "AI inside another page", paste: "Pasted a big block of text" };
+function aiFlagText(last) {
+  if (!last) return "";
+  return `${AI_FLAG_LABELS[last.kind] || "AI alert"}${last.domain ? `: ${last.domain}` : ""}${last.chars ? ` (${Number(last.chars).toLocaleString()} characters)` : ""}`;
+}
+function recentAiFlag(student) {
+  const at = Number(student?.aiFlag?.last?.at || 0);
+  return Boolean(at && Date.now() - at < PULSE_BLOCKED_WINDOW_MS);
 }
 
 function recentBlocked(student) {
@@ -4962,6 +5032,15 @@ function pulseItems() {
         entry
       });
     }
+    if (recentAiFlag(student)) {
+      items.push({
+        id: `ai:${studentId}:${student.aiFlag.last.at}`, kind: "ai", at: student.aiFlag.last.at, priority: 2,
+        title: `${name}: ${aiFlagText(student.aiFlag.last)}`,
+        body: student.aiFlag.count > 1 ? `${student.aiFlag.count} AI alerts today · see AI Tools › AI security` : "See AI Tools › AI security",
+        actions: [["message", "Message"], ["lock", "Lock screen"], ["dismiss", "Dismiss"]],
+        entry
+      });
+    }
     if (recentBlocked(student)) {
       items.push({
         id: `blocked:${studentId}:${student.lastBlocked.at}`, kind: "blocked", at: student.lastBlocked.at, priority: 2,
@@ -5023,11 +5102,15 @@ function renderPulseFeed() {
   const urgent = items.filter((item) => item.kind === "hand" || item.kind === "request").length;
   pulseFeedCount.classList.toggle("hidden", !urgent);
   pulseFeedCount.textContent = urgent ? String(urgent) : "";
+  if (pulseFeedToggle) {
+    pulseFeedToggle.classList.toggle("hidden", items.length < 2);
+    pulseFeedToggle.textContent = screenLayout.alertsOpen ? "Show less" : `Show all ${items.length}`;
+  }
 
   const html = items.length
     ? items.slice(0, 30).map((item) => `
       <div class="pulse-item kind-${item.kind}" data-item="${esc(item.id)}">
-        <span class="pulse-item-ico">${emoji({ hand: "hand", request: "unlock", blocked: "blocked", unblock: "check" }[item.kind])}</span>
+        <span class="pulse-item-ico">${emoji({ hand: "hand", request: "unlock", blocked: "blocked", unblock: "check", ai: "robot" }[item.kind])}</span>
         <div class="pulse-item-text">
           <strong>${esc(item.title)}</strong>
           ${item.body ? `<span>${esc(item.body)}</span>` : ""}
@@ -5037,7 +5120,7 @@ function renderPulseFeed() {
           ${item.actions.map(([act, label], i) => `<button class="btn${(act === "approve" || (item.kind === "hand" && i === 0)) ? " primary" : ""}" type="button" data-pulse-act="${act}">${esc(label)}</button>`).join("")}
         </div>
       </div>`).join("")
-    : '<div class="pulse-empty">All quiet. Raised hands, unblock requests and blocked sites show up here the moment they happen.</div>';
+    : '<div class="pulse-empty">All quiet. Raised hands, unblock requests, blocked sites and AI alerts show up here the moment they happen.</div>';
   if (pulseFeedList.__html !== html) {
     pulseFeedList.__html = html;
     pulseFeedList.innerHTML = html;

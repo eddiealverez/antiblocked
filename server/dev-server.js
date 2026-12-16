@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { handleUnblockRequest, HttpError, parseModelJson } from "../api/_lib/unblock-core.js";
+import { handleTeacherAiRequest } from "../api/_lib/teacher-ai-core.js";
 import { handleBillingRequest, handleStripeWebhook } from "../api/_lib/billing-core.js";
 
 if (fs.existsSync(".env")) {
@@ -17,6 +18,7 @@ if (fs.existsSync(".env")) {
 
 // Simple stand-in model for local testing.
 function mockModel({ system, messages }) {
+  if (system.startsWith("You are the AntiBlocked teaching assistant")) return mockTeacherModel({ system, messages });
   const last = messages[messages.length - 1]?.content?.map((c) => c.text || "").join(" ").toLowerCase() || "";
   if (system.startsWith("You classify")) {
     const url = last;
@@ -35,6 +37,22 @@ function mockModel({ system, messages }) {
     return JSON.stringify({ reply: "That isn't a school reason, so I can't unblock it.", decision: "deny", summary: "Student wanted the site for fun." });
   }
   return JSON.stringify({ reply: "Which class or assignment do you need this site for?", decision: "continue", summary: "" });
+}
+
+// Stand-in for the teacher AI tools: echoes what it was asked, in the right shape.
+function mockTeacherModel({ system, messages }) {
+  const asked = messages[messages.length - 1]?.content?.[0]?.text || "";
+  const topic = (asked.match(/Topic: (.*)/) || [])[1] || "Practice";
+  if (system.includes('"slides"')) {
+    return JSON.stringify({ title: `${topic} (mock)`, slides: [
+      { type: "content", prompt: `Today: ${topic}`, details: "A mock lesson from the local test server." },
+      { type: "choice", prompt: `Which one is about ${topic}?`, options: ["This one", "Not this", "Nor this", "Nope"], correct: 0 },
+      { type: "text", prompt: "What did you learn today?" },
+      { type: "number", prompt: "What is 6 × 7?", correct: 42 }
+    ] });
+  }
+  const task = (system.match(/Task: ([^.]*)\./) || [])[1] || "Teaching assistant";
+  return `## ${task} (mock)\n\nThe local test server answered instead of the real AI.\n\n- First point about **${topic}**\n- Second point\n\n| Part | Notes |\n| --- | --- |\n| Asked | ${asked.slice(0, 80).replace(/[\n|]/g, " ")} |\n`;
 }
 
 const deps = {
@@ -128,6 +146,7 @@ http.createServer(async (req, res) => {
 
   const routes = {
     "/api/unblock": (raw) => handleUnblockRequest(JSON.parse(raw || "{}"), process.env, deps),
+    "/api/teacher-ai": (raw) => handleTeacherAiRequest(JSON.parse(raw || "{}"), process.env, deps),
     "/api/billing": (raw) => handleBillingRequest(JSON.parse(raw || "{}"), process.env, deps),
     "/api/stripe-webhook": (raw) => handleStripeWebhook(raw, req.headers["stripe-signature"], process.env, deps)
   };
@@ -144,6 +163,6 @@ http.createServer(async (req, res) => {
     if (status >= 500) console.error(error);
     res.writeHead(status, { "Content-Type": "application/json" }).end(JSON.stringify({ error: error.message }));
   }
-}).listen(port, () => console.log(`AntiBlocked running on http://localhost:${port} (site + /api/unblock, /api/billing, /api/stripe-webhook)`));
+}).listen(port, () => console.log(`AntiBlocked running on http://localhost:${port} (site + /api/unblock, /api/teacher-ai, /api/billing, /api/stripe-webhook)`));
 
 export { parseModelJson };

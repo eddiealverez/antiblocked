@@ -6,7 +6,7 @@
 //   districtDirectory/{slug}  name and a small icon for the Sign in search
 import { ref, update } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
 
-export const FEATURE_DEFAULTS = { studentChat: true, raiseHand: true, lessons: true };
+export const FEATURE_DEFAULTS = { studentChat: true, raiseHand: true, lessons: true, teacherAi: true, aiSiteAlerts: true, aiPasteAlerts: true };
 export const CLASS_DEFAULTS = { chatEnabled: true, showScreenWatchStatus: false };
 const COLORS = ["#ef3434", "#d9480f", "#c28a00", "#2b8a3e", "#0b7285", "#1864ab", "#5f3dc4", "#a61e4d", "#1d1d1f"];
 
@@ -111,6 +111,18 @@ export function createDistrictSettings({ db, root, toast, getUid, onSaved }) {
             <label class="ds-toggle"><input type="checkbox" data-feature="studentChat"><span><strong>Student chat</strong><small>Students can message their teachers from the Class app. Teachers can still turn it off for their own class.</small></span></label>
             <label class="ds-toggle"><input type="checkbox" data-feature="raiseHand"><span><strong>Raise hand</strong><small>Students can raise a hand to ask for help.</small></span></label>
             <label class="ds-toggle"><input type="checkbox" data-feature="lessons"><span><strong>Lessons</strong><small>Teachers can present interactive lessons that students answer in the Class app.</small></span></label>
+          </div>
+        </section>
+
+        <section class="card policy-card">
+          <div class="policy-card-head">
+            <span class="policy-ico"><svg class="ico"><use href="#i-sparkle"/></svg></span>
+            <div><h3>AI</h3><p class="form-help">AI tools for teachers, and alerts when students use AI. Changes save right away.</p></div>
+          </div>
+          <div class="ds-toggles">
+            <label class="ds-toggle"><input type="checkbox" data-feature="teacherAi"><span><strong>Teacher AI tools</strong><small>Lesson builder, quiz maker, feedback, leveling, family emails and more. Student contact details and ID numbers are removed before anything is sent, and every use is logged here.</small></span></label>
+            <label class="ds-toggle"><input type="checkbox" data-feature="aiSiteAlerts"><span><strong>AI site alerts</strong><small>Tell the teacher when a student tries ChatGPT, Gemini, a homework solver or another AI site, even one inside another page.</small></span></label>
+            <label class="ds-toggle"><input type="checkbox" data-feature="aiPasteAlerts"><span><strong>Big paste alerts</strong><small>Tell the teacher when a student pastes a big block of text into Google Docs, Forms or another writing box. What was pasted is never read or saved.</small></span></label>
           </div>
         </section>
 
