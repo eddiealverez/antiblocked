@@ -286,6 +286,9 @@ export async function activateSession(env, deps, session) {
 
   const districtId = keyFrom("dist", session.id);
   const districtName = meta.districtName || "District";
+  // The district's student link (join.html?invite=...): students sign in with Google there.
+  const studentInvite = keyFrom("inv", `${session.id}:students`);
+  await rtdb(env, deps, "PUT", `/studentInvites/${studentInvite}`, { districtId, districtName, createdAt: now, createdBy: uid });
   let result;
 
   if (plan.id === "district") {
@@ -293,7 +296,7 @@ export async function activateSession(env, deps, session) {
     await rtdb(env, deps, "PUT", `/districts/${districtId}`, {
       districtId,
       name: districtName,
-      joinCode: codeFrom(`${session.id}:join`, 8),
+      studentInvite,
       createdBy: uid,
       createdAt: now,
       status: "pending",
@@ -325,11 +328,10 @@ export async function activateSession(env, deps, session) {
   } else {
     const classId = keyFrom("class", session.id);
     const classCode = codeFrom(`${session.id}:class`, 6);
-    const joinCode = codeFrom(`${session.id}:join`, 8);
     await rtdb(env, deps, "PUT", `/districts/${districtId}`, {
       districtId,
       name: districtName,
-      joinCode,
+      studentInvite,
       createdBy: uid,
       createdAt: now,
       status: "active",
@@ -367,7 +369,7 @@ export async function activateSession(env, deps, session) {
       activeClassId: classId,
       updatedAt: now
     });
-    result = { plan: "teacher", districtName, className: meta.className, classCode, joinCode, review: false };
+    result = { plan: "teacher", districtName, className: meta.className, classCode, studentInvite, review: false };
   }
 
   await rtdb(env, deps, "PATCH", `/billing/${uid}`, {

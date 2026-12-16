@@ -31,6 +31,7 @@ import { createSchools } from "./schools.js";
 import { createDistrictSettings, helpHtml } from "./district-settings.js";
 import { createCoTeachers, watchCoClasses, listSelfAsTeacher, listDistrictTeachers } from "./co-teachers.js";
 import { emoji } from "./ab-emoji.js";
+import { studentJoinUrl, shortJoinUrl, createStudentInvite, syncInviteName } from "./student-invite.js";
 
 // Render caches for the live views (see renderScreensGrid / renderClassroomViews).
 let lastListSig = "";
@@ -100,7 +101,7 @@ const userPill = document.getElementById("user-pill");
 const topbarRole = document.getElementById("topbar-role");
 const classViewLabel = document.getElementById("class-view-label");
 const classCodeDisplay = document.getElementById("class-code-display");
-const copyClassCodeBtn = document.getElementById("copy-class-code-btn");
+const copyClassLinkBtn = document.getElementById("copy-class-code-btn");
 const openTestModeBtn = document.getElementById("open-test-mode-btn");
 const chooseClassroomBtn = document.getElementById("choose-classroom-btn");
 const screensGrid = document.getElementById("screens-grid");
@@ -164,14 +165,13 @@ const adminTeacherCount = document.getElementById("admin-teacher-count");
 const adminClassroomCount = document.getElementById("admin-classroom-count");
 const openCreateDistrictBtn = document.getElementById("open-create-district-btn");
 const districtNameInput = document.getElementById("district-name-input");
-const districtJoinCodeInput = document.getElementById("district-join-code-input");
 const createDistrictBtn = document.getElementById("create-district-btn");
 const createDistrictModal = document.getElementById("create-district-modal");
 const cancelCreateDistrictBtn = document.getElementById("cancel-create-district-btn");
-const districtCodeBar = document.getElementById("district-code-bar");
-const districtCodeLabel = document.getElementById("district-code-label");
-const copyDistrictCodeBtn = document.getElementById("copy-district-code-btn");
-const regenerateDistrictCodeBtn = document.getElementById("regenerate-district-code-btn");
+const studentLinkBar = document.getElementById("district-code-bar");
+const studentLinkLabel = document.getElementById("district-code-label");
+const copyStudentLinkBtn = document.getElementById("copy-district-code-btn");
+const newStudentLinkBtn = document.getElementById("regenerate-district-code-btn");
 const districtTeachersModal = document.getElementById("district-teachers-modal");
 const districtTeachersTitle = document.getElementById("district-teachers-title");
 const districtTeachersList = document.getElementById("district-teachers-list");
@@ -376,7 +376,7 @@ logoutBtn.addEventListener("click", async () => {
 completeSetupBtn.addEventListener("click", createClassroomForTeacher);
 saveSettingsBtn.addEventListener("click", saveClassroomSettings);
 refreshScreensBtn.addEventListener("click", renderClassroomViews);
-copyClassCodeBtn.addEventListener("click", copyClassCode);
+copyClassLinkBtn.addEventListener("click", copyClassLink);
 openTestModeBtn.addEventListener("click", openTestModeModal);
 chooseClassroomBtn.addEventListener("click", showClassPicker);
 openCreateDistrictBtn.addEventListener("click", () => {
@@ -398,8 +398,8 @@ districtNameInput?.addEventListener("input", () => {
 document.getElementById("district-slug-input")?.addEventListener("input", (event) => {
   event.target.dataset.edited = event.target.value ? "1" : "";
 });
-copyDistrictCodeBtn.addEventListener("click", copyDistrictCode);
-regenerateDistrictCodeBtn.addEventListener("click", regenerateDistrictCode);
+copyStudentLinkBtn.addEventListener("click", copyStudentLink);
+newStudentLinkBtn.addEventListener("click", makeStudentLink);
 saveDistrictSettingsBtn.addEventListener("click", saveDistrictGlobalSettings);
 districtAllowlistToggle.addEventListener("change", () => {
   districtAllowlistLinksWrap.classList.remove("hidden");
@@ -1037,7 +1037,7 @@ async function mountAdminPanel(profile) {
       : "Manage users, approvals, and district-wide access policies across your AntiBlocked organization.";
   }
   managedClassroomBar.classList.toggle("hidden", !managedClassroomId);
-  districtCodeBar.classList.add("hidden");
+  studentLinkBar.classList.add("hidden");
 
   cleanupAdminWatchers();
 
@@ -1056,7 +1056,7 @@ async function mountAdminPanel(profile) {
     renderDistrictList();
     renderPendingApprovals();
     renderDistrictClassrooms();
-    renderDistrictCode();
+    renderStudentLink();
     renderAdminStats();
     renderDistrictSettingsPanel();
     watchDistrictLogs();
@@ -2106,7 +2106,6 @@ function renderPendingApprovals() {
         await set(ref(db, `districts/${districtId}`), {
           districtId,
           name: "General District",
-          joinCode: generateJoinCode(),
           createdBy: currentUser.uid,
           createdAt: Date.now()
         });
@@ -2201,7 +2200,7 @@ function renderDistrictList() {
         classRefPath = "";
         classroomData = null;
         managedClassroomBar.classList.add("hidden");
-        districtCodeBar.classList.add("hidden");
+        studentLinkBar.classList.add("hidden");
         if (stopClassroomWatcher) {
           stopClassroomWatcher();
           stopClassroomWatcher = null;
@@ -2210,7 +2209,7 @@ function renderDistrictList() {
         renderDistrictList();
         renderDistrictClassrooms();
         renderPendingApprovals();
-        renderDistrictCode();
+        renderStudentLink();
         renderDistrictSettingsPanel();
         watchDistrictLogs();
         watchDistrictInvites();
@@ -2261,21 +2260,28 @@ function openDistrictTeachers(districtId, districtName) {
   districtTeachersModal.classList.remove("hidden");
 }
 
-function renderDistrictCode() {
+function renderStudentLink() {
   if (!adminContext) return;
   renderDistrictAddress();
   const scopeDistrictId = getAdminScopeDistrictId();
   if (!scopeDistrictId) {
-    districtCodeBar.classList.add("hidden");
+    studentLinkBar.classList.add("hidden");
     return;
   }
   const district = districtsCache[scopeDistrictId];
   if (!district) {
-    districtCodeBar.classList.add("hidden");
+    studentLinkBar.classList.add("hidden");
     return;
   }
-  districtCodeBar.classList.remove("hidden");
-  districtCodeLabel.textContent = `District join code: ${district.joinCode || "Not set"}`;
+  studentLinkBar.classList.remove("hidden");
+  const token = district.studentInvite || "";
+  studentLinkLabel.textContent = token ? `Student link: ${shortJoinUrl(token)}` : "No student link yet";
+  studentLinkLabel.title = token ? studentJoinUrl(token) : "Make a link students open to sign in with Google";
+  copyStudentLinkBtn.classList.toggle("hidden", !token);
+  newStudentLinkBtn.lastChild.textContent = token ? "New link" : "Make student link";
+  newStudentLinkBtn.classList.toggle("ghost", Boolean(token));
+  newStudentLinkBtn.classList.toggle("primary", !token);
+  if (token && district.name) syncInviteName(db, scopeDistrictId, token, district.name);
 }
 
 function renderDistrictClassrooms() {
@@ -2447,7 +2453,6 @@ async function removeStudentFromDistrict(studentId) {
   await update(ref(db, `studentAccounts/${studentId}`), {
     districtId: null,
     districtName: "",
-    districtCode: "",
     pendingId: studentId,
     classes: null,
     classId: null,
@@ -2464,19 +2469,8 @@ async function createDistrict() {
   if (!adminContext || adminContext.role !== "super_admin") return;
 
   const name = districtNameInput.value.trim();
-  const joinCode = districtJoinCodeInput.value.trim().toUpperCase();
   if (!name) {
     statusBanner.textContent = "Enter a district name.";
-    return;
-  }
-  if (!joinCode) {
-    statusBanner.textContent = "Enter a custom district code.";
-    return;
-  }
-
-  const duplicate = Object.values(districtsCache).some((district) => (district?.joinCode || "").toUpperCase() === joinCode);
-  if (duplicate) {
-    statusBanner.textContent = "That district code already exists.";
     return;
   }
 
@@ -2484,10 +2478,10 @@ async function createDistrict() {
   await set(ref(db, `districts/${districtId}`), {
     districtId,
     name,
-    joinCode,
     createdBy: currentUser.uid,
     createdAt: Date.now()
   });
+  await createStudentInvite(db, { districtId, districtName: name, uid: currentUser.uid }).catch(() => {});
 
   const slugInput = document.getElementById("district-slug-input");
   const slug = normalizeSlug(slugInput?.value || "");
@@ -2508,37 +2502,48 @@ async function createDistrict() {
 
   adminContext.activeDistrictId = districtId;
   districtNameInput.value = "";
-  districtJoinCodeInput.value = "";
   createDistrictModal.classList.add("hidden");
   statusBanner.textContent = `District created: ${name}`;
 }
 
-async function regenerateDistrictCode() {
+// A new student link: the old one stops working for new students. Students who joined stay.
+async function makeStudentLink() {
   if (!adminContext) return;
   const scopeDistrictId = getAdminScopeDistrictId();
   if (!scopeDistrictId) return;
-  const joinCode = generateJoinCode();
-  await update(ref(db, `districts/${scopeDistrictId}`), {
-    joinCode,
-    updatedAt: Date.now()
-  });
-  statusBanner.textContent = `New district code generated: ${joinCode}`;
+  const district = districtsCache[scopeDistrictId] || {};
+  const oldToken = district.studentInvite || "";
+  if (oldToken && !window.confirm("Make a new student link?\n\nThe current link stops working. Students who already joined stay in the district.")) return;
+  try {
+    const token = await createStudentInvite(db, { districtId: scopeDistrictId, districtName: district.name, uid: currentUser?.uid, oldToken });
+    districtsCache[scopeDistrictId] = { ...district, studentInvite: token };
+    renderStudentLink();
+    await copyText(studentJoinUrl(token));
+    showToast(oldToken ? "New student link made and copied. The old link no longer works." : "Student link made and copied. Share it with your teachers and students.");
+  } catch (error) {
+    statusBanner.textContent = `Couldn't make the student link: ${error?.message || "try again"}.`;
+  }
 }
 
-async function copyDistrictCode() {
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function copyStudentLink() {
   if (!adminContext) return;
-  const scopeDistrictId = getAdminScopeDistrictId();
-  const code = districtsCache[scopeDistrictId]?.joinCode;
-  if (!code) {
-    statusBanner.textContent = "No district code available.";
+  const token = districtsCache[getAdminScopeDistrictId()]?.studentInvite;
+  if (!token) {
+    statusBanner.textContent = "Make a student link first.";
     return;
   }
-  try {
-    await navigator.clipboard.writeText(code);
-    statusBanner.textContent = `District code copied: ${code}`;
-  } catch {
-    statusBanner.textContent = `Copy failed. District code: ${code}`;
-  }
+  const url = studentJoinUrl(token);
+  if (await copyText(url)) showToast("Student link copied. Students open it and sign in with Google.");
+  else statusBanner.textContent = `Copy failed. Student link: ${url}`;
 }
 
 function openManagedClassroom(room) {
@@ -2815,7 +2820,11 @@ function watchTeacherDistrict() {
   }
   stopTeacherDistrictWatcher = onValue(ref(db, `districts/${userProfile.districtId}`), (snapshot) => {
     const district = snapshot.val();
-    classCodeDisplay.textContent = district?.joinCode || "--------";
+    const inviteToken = district?.studentInvite || "";
+    classCodeDisplay.textContent = inviteToken ? shortJoinUrl(inviteToken) : "Not made yet";
+    classCodeDisplay.classList.toggle("empty", !inviteToken);
+    classCodeDisplay.dataset.url = inviteToken ? studentJoinUrl(inviteToken) : "";
+    classCodeDisplay.title = inviteToken ? studentJoinUrl(inviteToken) : "Your district admin makes the student link";
     if (district) {
       districtsCache[userProfile.districtId] = district;
     }
@@ -3578,18 +3587,15 @@ async function saveClassroomSettings() {
   statusBanner.textContent = "Settings saved.";
 }
 
-async function copyClassCode() {
-  const code = classCodeDisplay.textContent.trim();
-  if (!code || code === "--------") {
-    statusBanner.textContent = "No district code available yet.";
+async function copyClassLink() {
+  const url = classCodeDisplay.dataset.url || "";
+  if (!url) {
+    statusBanner.textContent = "Your district admin hasn't made a student link yet. Ask them to make one under District admin.";
+    showToast("No student link yet. Your district admin makes it.");
     return;
   }
-  try {
-    await navigator.clipboard.writeText(code);
-    statusBanner.textContent = `District code copied: ${code}`;
-  } catch {
-    statusBanner.textContent = `Copy failed. District code: ${code}`;
-  }
+  if (await copyText(url)) showToast("Student link copied. Students open it and sign in with Google.");
+  else statusBanner.textContent = `Copy failed. Student link: ${url}`;
 }
 
 function cleanupAllWatchers() {
@@ -3745,15 +3751,6 @@ function generateClassCode() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
   let code = "";
   for (let i = 0; i < 6; i += 1) {
-    code += chars[Math.floor(Math.random() * chars.length)];
-  }
-  return code;
-}
-
-function generateJoinCode() {
-  const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let code = "";
-  for (let i = 0; i < 8; i += 1) {
     code += chars[Math.floor(Math.random() * chars.length)];
   }
   return code;
@@ -4277,7 +4274,7 @@ function renderScreensGrid(entries) {
       <div class="empty-state">
         <div class="empty-ico"><svg class="ico"><use href="#i-screens"/></svg></div>
         <h3>No students connected yet</h3>
-        <p>Share your district code. Students appear here as soon as the AntiBlocked extension checks in.</p>
+        <p>Share your student link (top right). Students sign in with Google, then you add them to this class.</p>
       </div>`
         : '<div class="empty-state small"><p>No students match this filter.</p></div>';
     }

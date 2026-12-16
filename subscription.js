@@ -466,7 +466,7 @@ function restoreDraft() {
 
 // ---------------------------------------------------------------- return from Stripe
 
-function showResult({ state, title, text, code, primary, retry }) {
+function showResult({ state, title, text, code, codeLabel, primary, retry }) {
   els.planView.classList.add("hidden");
   els.resultView.classList.remove("hidden");
   els.resultIco.className = `sp-result-ico ${state}`;
@@ -477,6 +477,8 @@ function showResult({ state, title, text, code, primary, retry }) {
   els.resultText.textContent = text;
   els.resultCode.classList.toggle("hidden", !code);
   els.resultCodeValue.textContent = code || "";
+  els.resultCode.querySelector("span").textContent = codeLabel || "Your sign-in page";
+  els.resultCodeValue.style.wordBreak = "break-all";
   els.resultPrimary.classList.toggle("hidden", !primary);
   if (primary) {
     els.resultPrimary.textContent = primary.label;
@@ -513,8 +515,9 @@ async function confirmReturn(sessionId) {
         showResult({
           state: "ok",
           title: "Your classroom is ready",
-          text: `Payment received. ${result.className || "Your classroom"} is set up. Students enter this join code in the AntiBlocked extension, then you add them to your classroom from the dashboard.`,
-          code: result.joinCode || result.classCode,
+          text: `Payment received. ${result.className || "Your classroom"} is set up. Share this student link: students open it and sign in with Google, then you add them to your classroom from the dashboard.`,
+          code: result.studentInvite ? `www.antiblocked.com/join.html?invite=${result.studentInvite}` : undefined,
+          codeLabel: "Student link",
           primary: { label: "Go to dashboard", href: "./index.html" }
         });
       } else {

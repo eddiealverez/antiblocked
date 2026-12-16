@@ -115,7 +115,8 @@ test("paid district plan creates a pending district request, once", async () => 
   assert.equal(d.subscription.amount, 10800);
   assert.equal(d.subscription.pricePerStudent, 9);
   assert.equal(d.subscription.stripeSubscriptionId, "sub_1");
-  assert.match(d.joinCode, /^[A-Z2-9]{8}$/);
+  assert.match(d.studentInvite, /^inv_[0-9a-f]{20}$/);
+  assert.equal(db.studentInvites[d.studentInvite].districtId, d.districtId);
   assert.equal(d.slug, "riverbend");
   assert.equal(db.districtSlugs.riverbend.districtId, d.districtId);
   assert.equal(res.districtUrl, "https://riverbend.antiblocked.com");
@@ -139,7 +140,8 @@ test("paid teacher plan creates an approved teacher with a classroom", async () 
   const res = await handleBillingRequest({ action: "confirm", idToken: "tok-t1", sessionId }, env, deps);
   assert.equal(res.plan, "teacher");
   assert.match(res.classCode, /^[A-Z2-9]{6}$/);
-  assert.equal(res.joinCode, Object.values(db.districts)[0].joinCode);
+  assert.equal(res.studentInvite, Object.values(db.districts)[0].studentInvite);
+  assert.equal(db.studentInvites[res.studentInvite].districtName, Object.values(db.districts)[0].name);
   const [c] = Object.values(db.classrooms);
   assert.equal(c.className, "Algebra 1");
   assert.equal(c.teacherId, "t1");

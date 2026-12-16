@@ -20,7 +20,7 @@
     })();
   </script>
   <link rel="stylesheet" href="./styles.css?v=20260916d">
-  <link rel="stylesheet" href="./dashboard.css?v=20261215b">
+  <link rel="stylesheet" href="./dashboard.css?v=20261216a">
   <link rel="stylesheet" href="./engage/engage.css?v=20261215a">
   <link rel="stylesheet" href="./engage/lessons.css?v=20261208a">
   <link rel="stylesheet" href="./engage/ai-tools.css?v=20261215a">
@@ -82,7 +82,7 @@
             <button id="auth-login-btn" class="lp-btn lp-btn-primary lp-btn-block" type="button">Sign in</button>
             <p id="auth-status" aria-live="polite"></p>
             <p class="lp-signin-foot lp-main-only">New district? <a href="./subscription.html">Create an account</a></p>
-            <p class="lp-signin-foot lp-district-only">New teacher? Ask your district admin for an invite. Students don't sign in here: use the AntiBlocked extension.</p>
+            <p class="lp-signin-foot lp-district-only">New teacher? Ask your district admin for an invite. Students: open the student link from your teacher, or <a href="./join.html">sign in here</a>.</p>
             <p class="lp-district-powered lp-district-only">Powered by <a href="https://www.antiblocked.com">AntiBlocked</a></p>
           </section>
         </div>
@@ -173,8 +173,8 @@
             <h2>Up and running before the next bell</h2>
           </div>
           <ol class="lp-steps">
-            <li><span class="lp-step-num">1</span><h3>Create your district</h3><p>Subscribe, then invite your teachers. Each district gets its own join code.</p></li>
-            <li><span class="lp-step-num">2</span><h3>Students join</h3><p>Students install the AntiBlocked extension and enter the district code once.</p></li>
+            <li><span class="lp-step-num">1</span><h3>Create your district</h3><p>Subscribe, then invite your teachers. Each district gets its own student link.</p></li>
+            <li><span class="lp-step-num">2</span><h3>Students join</h3><p>Share your student link. Students open it and sign in with Google once.</p></li>
             <li><span class="lp-step-num">3</span><h3>Teach with confidence</h3><p>Teachers add students to classes and see every screen live, right away.</p></li>
           </ol>
         </div>
@@ -227,7 +227,7 @@
             <span>New district? <a href="./subscription.html">Create an account</a></span>
             <button id="finder-email-btn" class="lp-link-btn" type="button">Sign in with email instead</button>
           </div>
-          <p class="lp-finder-note">Students don't sign in here: they use the AntiBlocked extension.</p>
+          <p class="lp-finder-note">Students: open the student link from your teacher, or <a href="./join.html">sign in here</a>.</p>
         </div>
         <div id="finder-going" class="lp-finder-going hidden" aria-live="polite">
           <span id="finder-going-mark" class="lp-finder-mark big"></span>
@@ -393,10 +393,10 @@
               <h1 id="class-view-label">Select a classroom to continue.</h1>
             </div>
             <div class="page-head-actions">
-              <div class="class-code-wrap">
-                <span class="class-code-label">District code</span>
-                <span id="class-code-display" class="class-code-pill">--------</span>
-                <button id="copy-class-code-btn" class="btn icon" title="Copy code"><svg class="ico"><use href="#i-copy"/></svg></button>
+              <div class="class-code-wrap student-link-wrap" title="Students open this link and sign in with Google">
+                <span class="class-code-label">Student link</span>
+                <span id="class-code-display" class="class-code-pill link">Not made yet</span>
+                <button id="copy-class-code-btn" class="btn icon" title="Copy student link"><svg class="ico"><use href="#i-copy"/></svg></button>
               </div>
               <button id="choose-classroom-btn" class="btn"><svg class="ico"><use href="#i-grid"/></svg>Switch class</button>
             </div>
@@ -773,9 +773,9 @@
                 </div>
                 <div id="district-code-bar" class="admin-context-code hidden">
                   <a id="district-address-link" class="district-address-chip hidden" target="_blank" rel="noopener"><svg class="ico"><use href="#i-link"/></svg><span></span></a>
-                  <span id="district-code-label">District join code</span>
-                  <button id="copy-district-code-btn" class="btn"><svg class="ico"><use href="#i-copy"/></svg>Copy code</button>
-                  <button id="regenerate-district-code-btn" class="btn ghost"><svg class="ico"><use href="#i-refresh"/></svg>Regenerate</button>
+                  <span id="district-code-label" class="student-link-text" title="Students open this link and sign in with Google">Student link</span>
+                  <button id="copy-district-code-btn" class="btn"><svg class="ico"><use href="#i-copy"/></svg>Copy student link</button>
+                  <button id="regenerate-district-code-btn" class="btn ghost"><svg class="ico"><use href="#i-refresh"/></svg>New link</button>
                 </div>
               </div>
 
@@ -912,7 +912,7 @@
                 <section id="district-students-panel" class="card district-admin-table-card">
                   <div class="admin-panel-head">
                     <h3>Students</h3>
-                    <p class="form-help">Students who joined this district with its join code, and which classroom each one is in.</p>
+                    <p class="form-help">Students who joined this district with its student link, and which classroom each one is in.</p>
                   </div>
                   <input id="district-roster-search" type="search" placeholder="Search student by name or email">
                   <div id="district-roster-list" class="admin-list district-admin-table-list"></div>
@@ -1116,8 +1116,6 @@
       <h3>Create District</h3>
       <label>District name</label>
       <input id="district-name-input" type="text" placeholder="New district name">
-      <label>Custom join code</label>
-      <input id="district-join-code-input" type="text" placeholder="DISTRICT01">
       <label>Sign-in page address</label>
       <div class="address-input">
         <span>https://</span>
@@ -1260,6 +1258,6 @@
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=20261215b"></script>
+  <script type="module" src="./app.js?v=20261216a"></script>
 </body>
 </html>

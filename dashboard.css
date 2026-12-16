@@ -646,6 +646,22 @@ body:has(#app-view:not(.hidden)) {
   font: 600 14px/1 var(--mono);
   letter-spacing: 0.08em;
 }
+#app-view .class-code-pill.link {
+  display: block;
+  max-width: 300px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 500 12.5px/1.2 var(--mono);
+  letter-spacing: 0;
+}
+#app-view .class-code-pill.link.empty { font-family: inherit; color: var(--muted); }
+#app-view .admin-context-code > span.student-link-text {
+  max-width: 360px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 #app-view .class-code-wrap .btn.icon { width: 30px; min-height: 30px; border-color: transparent; box-shadow: none; }
 
 /* ---------- Screens grid ---------- */
@@ -2090,7 +2106,7 @@ body:has(#app-view:not(.hidden)) {
 #app-view #admin-sidebar-links .nav-badge { background: var(--orange-tint); color: var(--orange); box-shadow: none; }
 #app-view #admin-sidebar-links .sidebar-title:first-child { margin-top: 2px; }
 
-/* Context strip: which district + its join code */
+/* Context strip: which district + its student link */
 #app-view .admin-context {
   display: flex;
   align-items: center;
