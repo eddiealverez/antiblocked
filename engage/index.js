@@ -4,8 +4,9 @@ import { createChat } from "./chat.js";
 import { createClassTools } from "./class-tools.js";
 import { createLessons } from "./lessons.js";
 import { createAiTools } from "./ai-tools.js";
+import { createTests } from "./tests.js";
 
-export function createEngage({ db, toast, askText, getUid, getTeacherName, getIdToken, apiBase, openTab }) {
+export function createEngage({ db, toast, askText, getUid, getTeacherName, getIdToken, apiBase, openTab, sendCommand }) {
   let activeTab = "";
   const chat = createChat({
     db,
@@ -18,6 +19,7 @@ export function createEngage({ db, toast, askText, getUid, getTeacherName, getId
   const tools = createClassTools({ db, root: document.getElementById("classtools-tab"), toast });
   const lessons = createLessons({ db, root: document.getElementById("lessons-tab"), toast, getUid, getTeacherName });
   const aiTools = createAiTools({ db, root: document.getElementById("aitools-tab"), toast, getUid, getIdToken, apiBase, openTab });
+  const tests = createTests({ db, root: document.getElementById("tests-tab"), toast, askText, getUid, getTeacherName, sendCommand, navBadge: document.getElementById("nav-tests-badge") });
 
   document.addEventListener("visibilitychange", () => {
     if (activeTab === "chat") chat.onShow();
@@ -30,6 +32,7 @@ export function createEngage({ db, toast, askText, getUid, getTeacherName, getId
       tools.setClass(classId);
       lessons.setClass(classId);
       aiTools.setClass(classId);
+      tests.setClass(classId);
     },
     // roster: [{ id, name, online }] for one class, or null for "several classes".
     setRoster(roster, classroom) {
@@ -37,12 +40,15 @@ export function createEngage({ db, toast, askText, getUid, getTeacherName, getId
       tools.setRoster(roster, classroom);
       lessons.setRoster(roster);
       aiTools.setRoster(roster, classroom);
+      tests.setRoster(roster, classroom);
     },
     onTab(tabName) {
       activeTab = tabName;
       if (tabName === "chat") chat.onShow();
       if (tabName === "lessons") lessons.onShow();
       if (tabName === "aitools") aiTools.onShow();
+      if (tabName === "tests") tests.onShow();
+      else tests.onHide();
     },
     openChat(studentId) {
       chat.open(studentId);

@@ -61,7 +61,10 @@ queueMicrotask(() => {
     getTeacherName: () => userProfile?.displayName || "",
     getIdToken: () => currentUser?.getIdToken() || null,
     apiBase: String(apiBaseUrl || (/^https?:$/.test(location.protocol) ? location.origin : "")).replace(/\/+$/, ""),
-    openTab: (tab) => document.querySelector(`#teacher-nav [data-tab="${tab}"]`)?.click()
+    openTab: (tab) => document.querySelector(`#teacher-nav [data-tab="${tab}"]`)?.click(),
+    // Tests send Lock, Unlock and Message to students of one class.
+    sendCommand: (classId, studentIds, type, extra = {}) => sendCommandToEntries(
+      studentIds.map((studentId) => ({ classId, studentId, student: classroomData?.students?.[studentId] || {} })), type, extra)
   });
   schools = createSchools({ db, root: document.getElementById("schools-root"), toast: showToast, askText });
   coTeachersUi = createCoTeachers({
@@ -198,11 +201,6 @@ const addStudentsModal = document.getElementById("add-students-modal");
 const addStudentsList = document.getElementById("add-students-list");
 const cancelAddStudentsBtn = document.getElementById("cancel-add-students-btn");
 const confirmAddStudentsBtn = document.getElementById("confirm-add-students-btn");
-const testModeModal = document.getElementById("test-mode-modal");
-const testModeLinks = document.getElementById("test-mode-links");
-const enableTestModeBtn = document.getElementById("enable-test-mode-btn");
-const disableTestModeBtn = document.getElementById("disable-test-mode-btn");
-const closeTestModeBtn = document.getElementById("close-test-mode-btn");
 const refreshScreensBtn = document.getElementById("refresh-screens-btn");
 const screenModal = document.getElementById("screen-modal");
 const screenModalImage = document.getElementById("screen-modal-image");
@@ -232,7 +230,7 @@ const tabsTab = document.getElementById("tabs-tab");
 const controlTab = document.getElementById("control-tab");
 const blockingTab = document.getElementById("blocking-tab");
 const historyTab = document.getElementById("history-tab");
-const TEACHER_EXTRA_TABS = [tabsTab, controlTab, blockingTab, historyTab, document.getElementById("chat-tab"), document.getElementById("classtools-tab"), document.getElementById("lessons-tab"), document.getElementById("aitools-tab")];
+const TEACHER_EXTRA_TABS = [tabsTab, controlTab, blockingTab, historyTab, document.getElementById("chat-tab"), document.getElementById("classtools-tab"), document.getElementById("lessons-tab"), document.getElementById("aitools-tab"), document.getElementById("tests-tab")];
 const topbarClock = document.getElementById("topbar-clock");
 const userAvatar = document.getElementById("user-avatar");
 const welcomeProgressBar = document.getElementById("welcome-progress-bar");
@@ -377,7 +375,7 @@ completeSetupBtn.addEventListener("click", createClassroomForTeacher);
 saveSettingsBtn.addEventListener("click", saveClassroomSettings);
 refreshScreensBtn.addEventListener("click", renderClassroomViews);
 copyClassLinkBtn.addEventListener("click", copyClassLink);
-openTestModeBtn.addEventListener("click", openTestModeModal);
+openTestModeBtn.addEventListener("click", () => activateTab("tests"));
 chooseClassroomBtn.addEventListener("click", showClassPicker);
 openCreateDistrictBtn.addEventListener("click", () => {
   createDistrictModal.classList.remove("hidden");
@@ -664,9 +662,6 @@ cancelAddStudentsBtn.addEventListener("click", () => {
   addStudentsModal.classList.add("hidden");
 });
 confirmAddStudentsBtn.addEventListener("click", addSelectedStudentsToCurrentClass);
-closeTestModeBtn.addEventListener("click", () => testModeModal.classList.add("hidden"));
-enableTestModeBtn.addEventListener("click", () => setTestModeEnabled(true));
-disableTestModeBtn.addEventListener("click", () => setTestModeEnabled(false));
 
 onAuthStateChanged(auth, async (user) => {
   currentUser = user;
@@ -2762,7 +2757,7 @@ function renderClassroomViews() {
   openTestModeBtn.disabled = viewingAllClassrooms || !classRefPath;
   const testModeOn = !viewingAllClassrooms && Boolean(settings.testModeEnabled);
   openTestModeBtn.classList.toggle("is-on", testModeOn);
-  openTestModeBtn.innerHTML = `<svg class="ico"><use href="#i-test"/></svg>${testModeOn ? "Test Mode On" : "Test Mode"}`;
+  openTestModeBtn.innerHTML = `<svg class="ico"><use href="#i-test"/></svg>${testModeOn ? "Test running" : "Start a test"}`;
   [onlyAllowedToggle, onlyAllowedSitesInput, blockAiOverviewToggle, enforceSafeSearchToggle, blockedKeywordsInput, saveBlockingBtn]
     .forEach((el) => { if (el) el.disabled = viewingAllClassrooms; });
   navOnlyAllowedBadge?.classList.toggle("hidden", viewingAllClassrooms || !settings.onlyAllowedSitesEnabled);
@@ -2959,61 +2954,6 @@ function renderCurrentViewLabel() {
   classViewLabel.textContent = activeRoom
     ? `${activeRoom.className || activeRoom.classType || "Class"}`
     : "Select a classroom to continue.";
-}
-
-function renderTestModeInputs(links = []) {
-  testModeLinks.innerHTML = "";
-  const values = Array.isArray(links) ? links.slice(0, 10) : [];
-
-  for (let i = 0; i < 10; i += 1) {
-    const input = document.createElement("input");
-    input.type = "text";
-    input.placeholder = `Allowed link ${i + 1}`;
-    input.value = values[i] || "";
-    input.dataset.testModeLink = "true";
-    testModeLinks.appendChild(input);
-  }
-}
-
-function openTestModeModal() {
-  if (!classRefPath || viewingAllClassrooms) {
-    statusBanner.textContent = "Open a single classroom to manage Test Mode.";
-    return;
-  }
-
-  const settings = classroomData?.settings || {};
-  renderTestModeInputs(settings.testModeAllowedLinks || []);
-  document.getElementById("test-mode-apps-toggle").checked = settings.testModeBlockApps !== false;
-  const enabled = Boolean(settings.testModeEnabled);
-  enableTestModeBtn.textContent = enabled ? "Save Allowed Links" : "Enable";
-  disableTestModeBtn.classList.toggle("hidden", !enabled);
-  testModeModal.classList.remove("hidden");
-}
-
-async function setTestModeEnabled(enabled) {
-  if (!classRefPath || viewingAllClassrooms) return;
-
-  const links = Array.from(testModeLinks.querySelectorAll("input[data-test-mode-link=\"true\"]"))
-    .map((input) => input.value.trim())
-    .filter(Boolean)
-    .slice(0, 10);
-
-  if (enabled && !links.length) {
-    statusBanner.textContent = "Add at least one allowed link before enabling Test Mode.";
-    return;
-  }
-
-  await update(ref(db, `${classRefPath}/settings`), {
-    testModeEnabled: enabled,
-    testModeAllowedLinks: links,
-    testModeBlockApps: document.getElementById("test-mode-apps-toggle").checked,
-    updatedAt: Date.now()
-  });
-
-  statusBanner.textContent = enabled
-    ? `Test Mode enabled with ${links.length} allowed link${links.length === 1 ? "" : "s"}.`
-    : "Test Mode disabled.";
-  testModeModal.classList.add("hidden");
 }
 
 async function selectClassroom(classId) {
@@ -4369,6 +4309,7 @@ function patchScreenCard(card, entry) {
         <div class="screen-chip-row">
           ${student.hand?.at ? `<span class="screen-chip hand" title="${esc(student.hand.note || "Needs help")}">${emoji("hand")} Hand up</span>` : ""}
           ${recentBlocked(student) ? `<span class="screen-chip blocked" title="${esc(student.lastBlocked.reason || "")}">Tried ${esc(student.lastBlocked.domain || "a blocked site")}</span>` : ""}
+          ${testLeaves(student) ? `<span class="screen-chip test" title="Tried to leave the test">Left test ×${testLeaves(student)}</span>` : ""}
           ${recentAiFlag(student) ? `<span class="screen-chip ai" title="${esc(aiFlagText(student.aiFlag.last))}">${emoji("robot")} AI alert${student.aiFlag.count > 1 ? ` ×${student.aiFlag.count}` : ""}</span>` : ""}
           <span class="screen-chip">${esc(viewingAllClassrooms ? className : (domain || "—"))}</span>
           <span class="screen-chip muted">${tabs.length} tab${tabs.length === 1 ? "" : "s"}</span>
@@ -4927,6 +4868,12 @@ function aiFlagText(last) {
   if (!last) return "";
   return `${AI_FLAG_LABELS[last.kind] || "AI alert"}${last.domain ? `: ${last.domain}` : ""}${last.chars ? ` (${Number(last.chars).toLocaleString()} characters)` : ""}`;
 }
+// Leave attempts in the test running now (testFlag is written by the student's extension).
+function testLeaves(student) {
+  const sessionId = classroomData?.settings?.testSession?.id;
+  return sessionId && student?.testFlag?.session === sessionId ? Number(student.testFlag.leaves) || 0 : 0;
+}
+
 function recentAiFlag(student) {
   const at = Number(student?.aiFlag?.last?.at || 0);
   return Boolean(at && Date.now() - at < PULSE_BLOCKED_WINDOW_MS);

@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="./engage/engage.css?v=20261215a">
   <link rel="stylesheet" href="./engage/lessons.css?v=20261208a">
   <link rel="stylesheet" href="./engage/ai-tools.css?v=20261215a">
+  <link rel="stylesheet" href="./engage/tests.css?v=20261216a">
   <link rel="stylesheet" href="./landing.css?v=20261208g">
 </head>
 <body>
@@ -342,6 +343,7 @@
           <button data-tab="students" class="tab-btn"><svg class="ico"><use href="#i-students"/></svg><span>Students</span></button>
           <button data-tab="tabs" class="tab-btn teacher-only"><svg class="ico"><use href="#i-tabs"/></svg><span>Tab Management</span><span id="nav-tabs-badge" class="nav-badge muted"></span></button>
           <p class="sidebar-title">Controls</p>
+          <button data-tab="tests" class="tab-btn teacher-only"><svg class="ico"><use href="#i-test"/></svg><span>Tests</span><span id="nav-tests-badge" class="nav-badge hidden"></span></button>
           <button data-tab="control" class="tab-btn teacher-only"><svg class="ico"><use href="#i-control"/></svg><span>Device Control</span></button>
           <button data-tab="blocking" class="tab-btn teacher-only"><svg class="ico"><use href="#i-shield"/></svg><span>Advanced Blocking</span><span id="nav-only-allowed-badge" class="nav-badge accent hidden">Allowlist</span></button>
           <p class="sidebar-title">Engage</p>
@@ -701,6 +703,7 @@
         <section id="classtools-tab" class="tab"></section>
         <section id="lessons-tab" class="tab"></section>
         <section id="aitools-tab" class="tab"></section>
+        <section id="tests-tab" class="tab"></section>
 
         <!-- SETTINGS -->
         <section id="settings-tab" class="tab">
@@ -1155,26 +1158,6 @@
     </div>
   </div>
 
-  <div id="test-mode-modal" class="modal hidden">
-    <div class="modal-content">
-      <div class="row-between">
-        <h3>Test Mode</h3>
-        <button id="close-test-mode-btn" class="btn">Close</button>
-      </div>
-      <p class="form-help">Add up to 10 sites or pages students can use. Everything else is blocked: every other website, new tabs, Chrome settings and other extensions. Google and Microsoft sign-in pages stay open so students can log in to the test.</p>
-      <p class="form-help">A site (<code>desmos.com</code>) allows every page on it. A page (<code>docs.google.com/forms/d/abc</code>) allows only that page.</p>
-      <div id="test-mode-links" class="test-mode-links"></div>
-      <div class="district-toggle-row">
-        <label for="test-mode-apps-toggle" class="district-toggle-label">Block other apps on Chromebooks<span class="form-help" style="display:block;margin:2px 0 0">Opening any app outside Chrome covers the screen with the blocked page.</span></label>
-        <label class="switch"><input id="test-mode-apps-toggle" type="checkbox" checked><span class="slider"></span></label>
-      </div>
-      <div class="row-between">
-        <button id="disable-test-mode-btn" class="btn danger">Disable</button>
-        <button id="enable-test-mode-btn" class="btn primary">Enable</button>
-      </div>
-    </div>
-  </div>
-
   <div id="screen-modal" class="modal hidden">
     <div class="modal-content large">
       <div class="screen-modal-head">
@@ -1258,6 +1241,6 @@
 
   <div id="toast-stack" class="toast-stack" aria-live="polite"></div>
 
-  <script type="module" src="./app.js?v=20261216a"></script>
+  <script type="module" src="./app.js?v=20261216b"></script>
 </body>
 </html>
