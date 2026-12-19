@@ -64,7 +64,12 @@ queueMicrotask(() => {
     openTab: (tab) => document.querySelector(`#teacher-nav [data-tab="${tab}"]`)?.click(),
     // Tests send Lock, Unlock and Message to students of one class.
     sendCommand: (classId, studentIds, type, extra = {}) => sendCommandToEntries(
-      studentIds.map((studentId) => ({ classId, studentId, student: classroomData?.students?.[studentId] || {} })), type, extra)
+      studentIds.map((studentId) => ({ classId, studentId, student: classroomData?.students?.[studentId] || {} })), type, extra),
+    // Tests open a student's live screen in the same popup the Screens page uses.
+    openScreen: (classId, studentId) => {
+      const student = classroomData?.students?.[studentId];
+      if (student) openScreenModal(studentId, classId, student);
+    }
   });
   schools = createSchools({ db, root: document.getElementById("schools-root"), toast: showToast, askText });
   coTeachersUi = createCoTeachers({
@@ -3652,17 +3657,36 @@ async function disarmDisconnect(path) {
   await onDisconnect(ref(db, path)).cancel().catch(() => {});
 }
 
+// A class session: from when a teacher opens the class until nobody has had it open
+// for a while. Students removed from a session (students/{id}/sessionRemoved holds its
+// id) are back in the next one on their own. A reload or a quick switch keeps the session.
+const SESSION_GAP_MS = 3 * 60 * 1000;
+const classSessions = new Map();
+async function classSessionFor(classId, statusPath) {
+  if (classSessions.has(classId)) return { id: classSessions.get(classId) };
+  const current = (await get(ref(db, statusPath)).catch(() => null))?.val() || {};
+  // sessionSeenAt only moves while a teacher has the class open (lastSeen also moves when they leave).
+  const fresh = current.sessionId && current.sessionSeenAt && Date.now() - Number(current.sessionSeenAt) < SESSION_GAP_MS;
+  const id = fresh ? String(current.sessionId) : `s${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  classSessions.set(classId, id);
+  return fresh ? { id } : { id, startedAt: Date.now() };
+}
+
 async function setTeacherOnlineStatus(online, classId) {
   if (!userProfile || userProfile.role !== "teacher" || !classId) return;
   try {
     const statusPath = `classrooms/${classId}/teacherStatus`;
     if (online) await armDisconnect(statusPath);
     else await disarmDisconnect(statusPath);
+    const session = online ? await classSessionFor(classId, statusPath) : null;
+    if (!online) classSessions.delete(classId);
     await update(ref(db, statusPath), {
       online,
       lastSeen: Date.now(),
       teacherName: userProfile.displayName || "",
-      classType: classroomData?.classType || null
+      classType: classroomData?.classType || null,
+      ...(session ? { sessionId: session.id, sessionSeenAt: Date.now() } : {}),
+      ...(session?.startedAt ? { sessionStartedAt: session.startedAt } : {})
     });
     // Students see which classes are live from this district-wide list,
     // so they never need to read other classrooms.
@@ -3897,7 +3921,40 @@ function nameHue(value) {
   return hash;
 }
 
-function entryStatus(student) {
+// The class a dashboard entry belongs to, for its session.
+function roomOf(classId) {
+  if (classRefPath.endsWith(`/${classId}`) && classroomData) return classroomData;
+  return (Array.isArray(teacherClassesCache) ? teacherClassesCache.find((r) => r.classId === classId) : null) || null;
+}
+
+// Taken out of the class's current session: their extension acts as if they weren't in class.
+function isRemovedFromSession(student, classId) {
+  const sessionId = roomOf(classId)?.teacherStatus?.sessionId;
+  return Boolean(sessionId && student?.sessionRemoved === sessionId);
+}
+
+async function setSessionRemoved(entries, removed) {
+  const list = (entries || []).filter((e) => e?.classId && e?.studentId);
+  if (!list.length) return;
+  const updates = {};
+  for (const e of list) {
+    const sessionId = roomOf(e.classId)?.teacherStatus?.sessionId;
+    if (!sessionId) continue;
+    updates[`classrooms/${e.classId}/students/${e.studentId}/sessionRemoved`] = removed ? sessionId : null;
+  }
+  if (!Object.keys(updates).length) {
+    showToast("This class has no session running right now.", "warn");
+    return;
+  }
+  await update(ref(db), updates);
+  const who = list.length === 1 ? (list[0].student?.displayName || "The student") : `${list.length} students`;
+  showToast(removed
+    ? `${who} ${list.length === 1 ? "is" : "are"} out of this session: class rules and screen sharing are off for them until you add them back or the next session starts.`
+    : `${who} ${list.length === 1 ? "is" : "are"} back in the session.`, "success");
+}
+
+function entryStatus(student, classId) {
+  if (classId && isRemovedFromSession(student, classId)) return "removed";
   if (isStudentOffline(student)) return "offline";
   if (student?.lockUrl) return "locked";
   return "online";
@@ -4197,12 +4254,13 @@ function renderScreensGrid(entries) {
   });
 
   filtered.sort((a, b) => {
-    const order = { online: 0, locked: 1, offline: 2 };
-    const diff = order[entryStatus(a.student)] - order[entryStatus(b.student)];
+    const order = { online: 0, locked: 1, offline: 2, removed: 3 };
+    const diff = order[entryStatus(a.student, a.classId)] - order[entryStatus(b.student, b.classId)];
     if (diff) return diff;
     return String(a.student?.displayName || "").localeCompare(String(b.student?.displayName || ""));
   });
 
+  renderSessionRemovedBar(entries);
   if (!entries.length || !filtered.length) {
     screenCardsByKey.clear();
     screenEntriesByKey.clear();
@@ -4264,7 +4322,7 @@ function patchSection(el, html) {
 
 function patchScreenCard(card, entry) {
   const { student, className } = entry;
-  const status = entryStatus(student);
+  const status = entryStatus(student, entry.classId);
   const tabs = entryTabs(student);
   const active = entryActiveTab(student);
   const name = student.displayName || "Student";
@@ -4278,18 +4336,24 @@ function patchScreenCard(card, entry) {
           <span class="screen-avatar" style="--hue:${nameHue(name)}">${esc(studentInitials(name))}</span>
           <div class="screen-card-student-meta">
             <strong>${esc(name)}</strong>
-            <small><span class="status-dot"></span>${status === "offline" ? "Offline" : status === "locked" ? "Locked" : "Online"}</small>
+            <small><span class="status-dot"></span>${status === "removed" ? "Not in this session" : status === "offline" ? "Offline" : status === "locked" ? "Locked" : "Online"}</small>
           </div>
         </div>
         <div class="screen-card-quick">
-          <button class="mini-btn" data-act="${status === "locked" ? "unlock" : "lock"}" title="${status === "locked" ? "Unlock" : "Lock"}"><svg class="ico"><use href="#i-${status === "locked" ? "unlock" : "lock"}"/></svg></button>
+          ${status === "removed"
+    ? '<button class="mini-btn" data-act="session-add" title="Add back to this session"><svg class="ico"><use href="#i-user-plus"/></svg></button>'
+    : `<button class="mini-btn" data-act="${status === "locked" ? "unlock" : "lock"}" title="${status === "locked" ? "Unlock" : "Lock"}"><svg class="ico"><use href="#i-${status === "locked" ? "unlock" : "lock"}"/></svg></button>
           <button class="mini-btn" data-act="message" title="Message"><svg class="ico"><use href="#i-message"/></svg></button>
+          <button class="mini-btn" data-act="session-remove" title="Remove from this session"><svg class="ico"><use href="#i-user-minus"/></svg></button>`}
         </div>`);
 
   // A new screenshot only swaps the image source, so the frame never blanks.
-  const shot = !isStudentOffline(student) && student.lastScreenshot ? student.lastScreenshot : "";
+  const removed = status === "removed";
+  const shot = !removed && !isStudentOffline(student) && student.lastScreenshot ? student.lastScreenshot : "";
   const veil = status === "locked" ? '<div class="lock-veil"><svg class="ico"><use href="#i-lock"/></svg><span>Screen locked</span></div>' : "";
-  const previewShape = shot ? `img|${veil}` : `${getScreenPreviewMarkup(student)}${veil}`;
+  const previewShape = shot ? `img|${veil}` : removed
+    ? `<div class="screen-removed-box"><svg class="ico"><use href="#i-user-minus"/></svg><strong>Removed from this session</strong><span>Class rules and screen sharing are off for them.</span><button class="mini-btn text" data-act="session-add" type="button"><svg class="ico"><use href="#i-user-plus"/></svg>Add back</button></div>`
+    : `${getScreenPreviewMarkup(student)}${veil}`;
   if (preview.__shape !== previewShape) {
     preview.__shape = previewShape;
     preview.innerHTML = shot ? `<img alt="${esc(name)}">${veil}` : previewShape;
@@ -4332,10 +4396,36 @@ screensGrid?.addEventListener("click", (event) => {
     if (act === "lock") sendCommandToEntries([entry], "LOCK_URL");
     if (act === "unlock") sendCommandToEntries([entry], "UNLOCK_URL");
     if (act === "message") runInteractiveCommand([entry], "SEND_MESSAGE");
+    if (act === "session-remove") setSessionRemoved([entry], true).catch((error) => showToast(`Couldn't remove them: ${error.message}`, "error"));
+    if (act === "session-add") setSessionRemoved([entry], false).catch((error) => showToast(`Couldn't add them back: ${error.message}`, "error"));
     return;
   }
+  if (isRemovedFromSession(entry.student, entry.classId)) return;
   openScreenModal(entry.studentId, entry.classId, entry.student, viewingAllClassrooms ? entry.className : "");
 });
+
+// "2 students are out of this session · Add everyone back", above the screens.
+function renderSessionRemovedBar(entries) {
+  let bar = document.getElementById("session-removed-bar");
+  if (!bar && screensGrid) {
+    bar = document.createElement("div");
+    bar.id = "session-removed-bar";
+    bar.className = "session-removed-bar hidden";
+    screensGrid.parentNode.insertBefore(bar, screensGrid);
+    bar.addEventListener("click", (event) => {
+      if (!event.target.closest("[data-act=session-add-all]")) return;
+      const removed = lastViewEntries.filter((e) => isRemovedFromSession(e.student, e.classId));
+      setSessionRemoved(removed, false).catch((error) => showToast(`Couldn't add them back: ${error.message}`, "error"));
+    });
+  }
+  if (!bar) return;
+  const removed = entries.filter((e) => isRemovedFromSession(e.student, e.classId));
+  bar.classList.toggle("hidden", !removed.length);
+  const html = removed.length
+    ? `<svg class="ico"><use href="#i-user-minus"/></svg><span><strong>${removed.length === 1 ? `${esc(removed[0].student?.displayName || "1 student")} is` : `${removed.length} students are`} out of this session.</strong> They're back on their own when the next session starts.</span><button class="btn sm" type="button" data-act="session-add-all"><svg class="ico"><use href="#i-user-plus"/></svg>Add ${removed.length === 1 ? "them" : "everyone"} back</button>`
+    : "";
+  if (bar.__html !== html) { bar.__html = html; bar.innerHTML = html; }
+}
 
 function renderSessionStats(entries, settings = {}) {
   const online = entries.filter((e) => !isStudentOffline(e.student)).length;
@@ -4388,7 +4478,7 @@ function renderStudentsTable(entries) {
 
   filtered.forEach((entry) => {
     const { student, studentId, classId, className } = entry;
-    const status = entryStatus(student);
+    const status = entryStatus(student, classId);
     const active = entryActiveTab(student);
     const domain = getDomainFromUrl(active?.url || student.currentUrl || "");
     const name = student.displayName || "Student";
@@ -4402,13 +4492,14 @@ function renderStudentsTable(entries) {
           <small>${esc(student.email || "No email")}${viewingAllClassrooms ? ` · ${esc(className)}` : ""}</small>
         </div>
       </div>
-      <div><span class="pill ${status}"><span class="status-dot"></span>${status === "offline" ? "Offline" : status === "locked" ? "Locked" : "Online"}</span></div>
+      <div><span class="pill ${status}"><span class="status-dot"></span>${status === "removed" ? "Not in session" : status === "offline" ? "Offline" : status === "locked" ? "Locked" : "Online"}</span></div>
       <div class="cell-site">${status === "offline" ? '<span class="muted">—</span>' : esc(domain || "—")}</div>
       <div class="cell-tabs">${status === "offline" ? "—" : entryTabs(student).length}</div>
       <div class="right row-actions">
         <button class="btn sm" data-row="view"><svg class="ico"><use href="#i-eye"/></svg>View</button>
         <button class="btn sm" data-row="${status === "locked" ? "unlock" : "lock"}"><svg class="ico"><use href="#i-${status === "locked" ? "unlock" : "lock"}"/></svg>${status === "locked" ? "Unlock" : "Lock"}</button>
-        <button class="btn sm danger" data-row="remove"><svg class="ico"><use href="#i-trash"/></svg>Remove</button>
+        <button class="btn sm" data-row="${status === "removed" ? "session-add" : "session-remove"}" title="${status === "removed" ? "Add back to this session" : "Take out of this session only. They're back next session."}"><svg class="ico"><use href="#i-${status === "removed" ? "user-plus" : "user-minus"}"/></svg>${status === "removed" ? "Add to session" : "Out of session"}</button>
+        <button class="btn sm danger" data-row="remove" title="Remove from this class"><svg class="ico"><use href="#i-trash"/></svg>Remove</button>
       </div>
     `;
     row.addEventListener("click", async (event) => {
@@ -4419,6 +4510,8 @@ function renderStudentsTable(entries) {
       if (act === "view") openScreenModal(studentId, classId, student, viewingAllClassrooms ? className : "");
       if (act === "lock") sendCommandToEntries([entry], "LOCK_URL");
       if (act === "unlock") sendCommandToEntries([entry], "UNLOCK_URL");
+      if (act === "session-remove") await setSessionRemoved([entry], true).catch((error) => showToast(`Couldn't remove them: ${error.message}`, "error"));
+      if (act === "session-add") await setSessionRemoved([entry], false).catch((error) => showToast(`Couldn't add them back: ${error.message}`, "error"));
       if (act === "remove") {
         if (!window.confirm(`Remove ${name} from this class?`)) return;
         await removeStudentFromClassroom(studentId, classId);

@@ -36,7 +36,7 @@ const QUICK_SITES = [
   { label: "Canvas", value: "instructure.com" },
   { label: "Schoology", value: "schoology.com" }
 ];
-const DEFAULT_OPTIONS = { blockApps: true, warnOnLeave: true, blockCopyPaste: false, allowHandIn: true, lockAfter: 0, autoEnd: false };
+const DEFAULT_OPTIONS = { blockApps: true, warnOnLeave: true, blockCopyPaste: false, allowHandIn: true, lockAfter: 0, autoEnd: false, showScreens: true };
 const RECENT_MS = 25000;
 // An extension that supports tests reports "started" within seconds of seeing the test.
 // Online this long after the start with nothing reported means an older extension.
@@ -104,7 +104,7 @@ function eventText(event) {
   return bits.join(" · ");
 }
 
-export function createTests({ db, root, toast, askText, getUid, getTeacherName, sendCommand, navBadge }) {
+export function createTests({ db, root, toast, askText, getUid, getTeacherName, sendCommand, openScreen, navBadge }) {
   let classId = "";
   let classroom = null;
   let roster = null; // [{ id, name, online }]
@@ -119,6 +119,8 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
   let visible = false;
   let filter = "all";
   let sort = "flags";
+  const selected = new Set(); // students picked for a bulk action
+  let view = ""; // "table" or "screens"; empty follows the test's "show screens" setting
   let kindFilter = "";
   let studentFilter = "";
   let timeline = null; // { studentId, reportId? }
@@ -196,17 +198,20 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
       const finishedAt = flag?.finishedAt || mine.find((e) => e.kind === "finished")?.at || 0;
       const last = mine.find((e) => e.kind !== "started") || null;
       const released = record.testRelease === session?.id;
+      // Taken out of the class session on the Screens page: not in the test either.
+      const outOfSession = Boolean(classroom?.teacherStatus?.sessionId && record.sessionRemoved === classroom.teacherStatus.sessionId);
       const locked = Boolean(record.lockUrl);
       const extraMs = Number(record.testExtraMs) || 0;
       let status = "on";
-      if (released) status = "released";
+      if (outOfSession) status = "outsession";
+      else if (released) status = "released";
       else if (finishedAt) status = "done";
       else if (!s.online) status = started ? "gone" : "offline";
       else if (locked) status = "locked";
       else if (!started) status = Date.now() - (session?.startedAt || 0) > NO_REPORT_MS ? "noext" : "waiting";
       else if (last && TEST_EVENT_KINDS[last.kind]?.leave && Date.now() - (last.at || 0) < RECENT_MS) status = "leaving";
       const level = leaves >= 3 ? "high" : leaves >= 1 || warns >= 3 ? "mid" : "low";
-      return { ...s, record, leaves, warns, awayMs, started, finishedAt, last, released, locked, extraMs, status, level, count: mine.length };
+      return { ...s, record, leaves, warns, awayMs, started, finishedAt, last, released, outOfSession, locked, extraMs, status, level, count: mine.length };
     });
   }
 
@@ -219,7 +224,8 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
     offline: { label: "Offline", tone: "muted" },
     gone: { label: "Went offline", tone: "warn" },
     done: { label: "Handed in", tone: "info" },
-    released: { label: "Let out", tone: "info" }
+    released: { label: "Removed from test", tone: "muted", title: "Out of this test: their browser works as normal for the class. Add them back anytime." },
+    outsession: { label: "Not in session", tone: "muted", title: "Taken out of this class session on the Screens page, so the test doesn't apply to them." }
   };
 
   function studentById(id) {
@@ -235,7 +241,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
 
   function lastEnd() {
     if (!session?.endsAt) return 0;
-    const extra = Math.max(0, ...students().filter((s) => !s.finishedAt && !s.released).map((s) => s.extraMs));
+    const extra = Math.max(0, ...students().filter((s) => !s.finishedAt && !s.released && !s.outOfSession).map((s) => s.extraMs));
     return session.endsAt + extra;
   }
 
@@ -335,7 +341,8 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
           blockCopyPaste: Boolean(draft.blockCopyPaste),
           allowHandIn: Boolean(draft.allowHandIn),
           lockAfter: Number(draft.lockAfter) || 0,
-          autoEnd: Boolean(draft.autoEnd && minutes)
+          autoEnd: Boolean(draft.autoEnd && minutes),
+          showScreens: Boolean(draft.showScreens)
         }
       },
       [`classrooms/${classId}/settings/updatedAt`]: now
@@ -429,10 +436,18 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
     toast?.(`Added ${minutes} minutes for ${ids.length === 1 ? studentById(ids[0])?.name || "the student" : `${ids.length} students`}.`, "success");
   }
 
-  async function release(id, undo = false) {
-    await update(ref(db, `classrooms/${classId}/students/${id}`), { testRelease: undo ? null : session.id });
-    if (!undo && session.locked?.[id]) await unlockStudents([id]);
-    toast?.(undo ? `${studentById(id)?.name || "Student"} is back in the test.` : `${studentById(id)?.name || "Student"} is out of the test: their sites open again.`, "success");
+  // Take students out of this test (their browser works as normal for the class) or put them back.
+  // A new test starts with everyone in it: this is keyed by the test's id.
+  async function release(ids, undo = false) {
+    const list = [].concat(ids).filter(Boolean);
+    if (!list.length || !session) return;
+    const updates = {};
+    list.forEach((id) => { updates[`classrooms/${classId}/students/${id}/testRelease`] = undo ? null : session.id; });
+    await update(ref(db), updates);
+    const lockedByTest = list.filter((id) => session.locked?.[id]);
+    if (!undo && lockedByTest.length) await unlockStudents(lockedByTest);
+    const who = list.length === 1 ? studentById(list[0])?.name || "The student" : `${list.length} students`;
+    toast?.(undo ? `${who} ${list.length === 1 ? "is" : "are"} back in the test.` : `${who} ${list.length === 1 ? "is" : "are"} out of the test: their browser works as normal. Add them back anytime.`, "success");
   }
 
   async function messageStudents(ids, label) {
@@ -461,7 +476,8 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
         blockCopyPaste: Boolean(draft.blockCopyPaste),
         allowHandIn: Boolean(draft.allowHandIn),
         lockAfter: Number(draft.lockAfter) || 0,
-        autoEnd: Boolean(draft.autoEnd)
+        autoEnd: Boolean(draft.autoEnd),
+        showScreens: Boolean(draft.showScreens)
       },
       updatedAt: Date.now()
     });
@@ -522,6 +538,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
             ${toggleRow("blockCopyPaste", "Turn off copy, paste, right-click and print", "Every attempt is still logged for you.")}
             ${toggleRow("allowHandIn", "Let students hand in", "An \"I'm finished\" button in the extension. You see who's done.")}
             ${toggleRow("blockApps", "Block other apps on Chromebooks", "Opening an app outside Chrome covers the screen.")}
+            ${toggleRow("showScreens", "Show students' screens", "See every screen live on this page next to their leave attempts. Switch between screens and the table anytime.")}
             ${toggleRow("autoEnd", "End the test when time runs out", "Needs a time limit. Each student's sites open again when their time (plus any extra) is up, even if this page is closed.")}
           </div>
 
@@ -587,8 +604,8 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
       .filter((s) => filter === "all"
         || (filter === "flagged" && s.leaves > 0)
         || (filter === "active" && ["on", "leaving", "locked"].includes(s.status))
-        || (filter === "done" && ["done", "released"].includes(s.status))
-        || (filter === "missing" && ["offline", "gone", "waiting", "noext"].includes(s.status)))
+        || (filter === "done" && s.status === "done")
+        || (filter === "missing" && ["offline", "gone", "waiting", "noext", "outsession", "released"].includes(s.status)))
       .sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : (b.leaves - a.leaves) || (b.warns - a.warns) || a.name.localeCompare(b.name));
     const links = classroom?.settings?.testModeAllowedLinks || [];
     const feed = events.filter((e) => e.kind !== "started" && (!kindFilter || e.kind === kindFilter) && (!studentFilter || e.studentId === studentFilter));
@@ -629,8 +646,8 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
       <div class="ts-stats">
         <button type="button" class="card ts-stat ${filter === "active" ? "active" : ""}" data-ts-filter="active"><span>Working</span><strong>${counts((s) => ["on", "leaving", "locked"].includes(s.status))}</strong><small>of ${list.length}</small></button>
         <button type="button" class="card ts-stat bad ${filter === "flagged" ? "active" : ""}" data-ts-filter="flagged"><span>Tried to leave</span><strong>${flagged}</strong><small>${list.reduce((n, s) => n + s.leaves, 0)} attempts</small></button>
-        <button type="button" class="card ts-stat ${filter === "done" ? "active" : ""}" data-ts-filter="done"><span>Handed in</span><strong>${counts((s) => s.status === "done" || s.status === "released")}</strong><small>${opts.allowHandIn ? "finished" : "hand-in off"}</small></button>
-        <button type="button" class="card ts-stat warn ${filter === "missing" ? "active" : ""}" data-ts-filter="missing"><span>Not on the test</span><strong>${counts((s) => ["offline", "gone", "waiting", "noext"].includes(s.status))}</strong><small>offline, not started or needs update</small></button>
+        <button type="button" class="card ts-stat ${filter === "done" ? "active" : ""}" data-ts-filter="done"><span>Handed in</span><strong>${counts((s) => s.status === "done")}</strong><small>${opts.allowHandIn ? "finished" : "hand-in off"}</small></button>
+        <button type="button" class="card ts-stat warn ${filter === "missing" ? "active" : ""}" data-ts-filter="missing"><span>Not on the test</span><strong>${counts((s) => ["offline", "gone", "waiting", "noext", "outsession", "released"].includes(s.status))}</strong><small>offline, removed or not started</small></button>
       </div>
 
       <div class="ts-live-grid">
@@ -639,11 +656,17 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
             <div class="seg small">
               ${[["all", "All"], ["flagged", "Flagged"], ["active", "Working"], ["done", "Handed in"], ["missing", "Missing"]].map(([id, label]) => `<button type="button" class="seg-btn ${filter === id ? "active" : ""}" data-ts-filter="${id}">${label}</button>`).join("")}
             </div>
+            <div class="seg small" role="group" aria-label="View">
+              <button type="button" class="seg-btn ${liveView() === "table" ? "active" : ""}" data-ts-view="table">${icon("list")}Table</button>
+              <button type="button" class="seg-btn ${liveView() === "screens" ? "active" : ""}" data-ts-view="screens">${icon("eye")}Screens</button>
+            </div>
             <label class="ts-sort">Sort <select data-ts-sort><option value="flags" ${sort === "flags" ? "selected" : ""}>Most flags</option><option value="name" ${sort === "name" ? "selected" : ""}>Name</option></select></label>
           </div>
-          ${!list.length ? '<p class="ts-muted ts-pad">No students in this class yet.</p>' : !visibleList.length ? '<p class="ts-muted ts-pad">Nobody here right now.</p>' : `
+          ${bulkBarHtml(list)}
+          ${!list.length ? '<p class="ts-muted ts-pad">No students in this class yet.</p>' : !visibleList.length ? '<p class="ts-muted ts-pad">Nobody here right now.</p>' : liveView() === "screens" ? `
+          <div class="ts-screens">${visibleList.map((s) => screenCardHtml(s)).join("")}</div>` : `
           <table class="ts-table">
-            <thead><tr><th>Student</th><th>Status</th><th title="Tried to leave the test">Leave attempts</th><th>Other</th><th>Last thing</th>${session.endsAt ? "<th>Time left</th>" : ""}<th></th></tr></thead>
+            <thead><tr><th class="ts-check"><input type="checkbox" data-ts-select="all" aria-label="Select everyone" ${visibleList.length && visibleList.every((s) => selected.has(s.id)) ? "checked" : ""}></th><th>Student</th><th>Status</th><th title="Tried to leave the test">Leave attempts</th><th>Other</th><th>Last thing</th>${session.endsAt ? "<th>Time left</th>" : ""}<th></th></tr></thead>
             <tbody>${visibleList.map((s) => rowHtml(s)).join("")}</tbody>
           </table>`}
         </section>
@@ -670,11 +693,91 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
       </div>`;
   }
 
+  function bulkBarHtml(list) {
+    [...selected].forEach((id) => { if (!list.some((s) => s.id === id)) selected.delete(id); });
+    if (!selected.size) return "";
+    const picked = list.filter((s) => selected.has(s.id));
+    const anyIn = picked.some((s) => !s.released);
+    const anyOut = picked.some((s) => s.released);
+    return `<div class="ts-bulk" role="toolbar" aria-label="Selected students">
+      <strong>${selected.size} selected</strong>
+      ${anyIn ? `<button type="button" class="btn sm" data-ts-act="bulk-release">${icon("door")}Remove from test</button>` : ""}
+      ${anyOut ? `<button type="button" class="btn sm" data-ts-act="bulk-unrelease">${icon("test")}Add back to test</button>` : ""}
+      <button type="button" class="btn sm" data-ts-act="bulk-message">${icon("message")}Message</button>
+      <button type="button" class="btn sm" data-ts-act="bulk-lock">${icon("lock")}Lock</button>
+      <button type="button" class="btn sm" data-ts-act="bulk-unlock">${icon("unlock")}Unlock</button>
+      ${session.endsAt ? `<button type="button" class="btn sm" data-ts-act="bulk-time">${icon("clock")}+5 min</button>` : ""}
+      <button type="button" class="btn sm ghost" data-ts-act="bulk-clear">${icon("x")}Clear</button>
+    </div>`;
+  }
+
+  function liveView() {
+    if (view) return view;
+    return session?.options?.showScreens ? "screens" : "table";
+  }
+
+  function shotOf(s) {
+    return s.online && !s.outOfSession && typeof s.record.lastScreenshot === "string" && /^data:image\//.test(s.record.lastScreenshot) ? s.record.lastScreenshot : "";
+  }
+
+  function siteOf(s) {
+    const tab = Array.isArray(s.record.openTabs) ? s.record.openTabs.find((t) => t?.active) : null;
+    const url = String(tab?.url || s.record.currentUrl || "");
+    let host = "";
+    try { host = new URL(url).hostname.replace(/^www\./, ""); } catch { host = url; }
+    return { host, title: String(tab?.title || "") };
+  }
+
+  function screenCardHtml(s) {
+    const status = STATUS[s.status] || STATUS.on;
+    const shot = shotOf(s);
+    const site = siteOf(s);
+    const end = endsAtFor(s);
+    const empty = s.outOfSession ? "Removed from this session" : !s.online ? "Offline" : s.record.screenshotReason || "No picture of this screen yet";
+    return `<article class="ts-screen lvl-${s.level} ${s.status}${selected.has(s.id) ? " selected" : ""}">
+      <label class="ts-screen-pick" title="Select ${esc(s.name)}"><input type="checkbox" data-ts-select="${esc(s.id)}" ${selected.has(s.id) ? "checked" : ""}></label>
+      <button type="button" class="ts-screen-shot" data-ts-act="screen" data-id="${esc(s.id)}" title="Open ${esc(s.name)}'s screen">
+        ${shot ? `<img alt="${esc(s.name)}'s screen" data-ts-shot="${esc(s.id)}" src="${shot}">` : `<span class="ts-screen-empty">${esc(empty)}</span>`}
+        ${s.locked ? `<span class="ts-screen-veil">${icon("lock")}Locked</span>` : ""}
+        ${s.leaves ? `<span class="ts-screen-count lvl-${s.level}" title="Leave attempts">${s.leaves}</span>` : ""}
+      </button>
+      <div class="ts-screen-meta">
+        <button type="button" class="ts-name" data-ts-act="timeline" data-id="${esc(s.id)}">${avatar(s.name, s.id)}<span>${esc(s.name)}</span></button>
+        <span class="ts-status ${status.tone}"${status.title ? ` title="${esc(status.title)}"` : ""}>${esc(status.label)}</span>
+      </div>
+      <div class="ts-screen-site" title="${esc(site.title || site.host)}">${site.host ? esc(site.host) : '<span class="ts-faint">No tab</span>'}${s.last ? ` <span class="ts-faint">· ${esc(TEST_EVENT_KINDS[s.last.kind]?.short || s.last.kind)} ${esc(agoText(s.last.at))}</span>` : ""}</div>
+      <div class="ts-screen-actions">
+        ${session.endsAt ? `<span class="ts-left"><span data-ts-left="${(s.finishedAt || s.released) ? 0 : end}">${(s.finishedAt || s.released) ? "—" : clock(end - Date.now())}</span></span>` : "<span></span>"}
+        <span>
+          <button type="button" class="btn icon ghost" title="Message" data-ts-act="message" data-id="${esc(s.id)}">${icon("message")}</button>
+          <button type="button" class="btn icon ghost" title="${s.locked ? "Unlock screen" : "Lock screen"}" data-ts-act="${s.locked ? "unlock" : "lock"}" data-id="${esc(s.id)}">${icon(s.locked ? "unlock" : "lock")}</button>
+          <button type="button" class="btn icon ghost" title="5 more minutes for ${esc(s.name)}" data-ts-act="add-one" data-id="${esc(s.id)}">${icon("clock")}</button>
+          <button type="button" class="btn icon ghost" title="${s.released ? "Add back to the test" : "Remove from the test (their browser works as normal)"}" data-ts-act="${s.released ? "unrelease" : "release"}" data-id="${esc(s.id)}">${icon(s.released ? "test" : "door")}</button>
+        </span>
+      </div>
+    </article>`;
+  }
+
+  // New screenshots arrive every few seconds: swap the pictures without redrawing the page.
+  function patchScreens() {
+    if (!session || !visible || liveView() !== "screens") return;
+    const list = students();
+    let missing = false;
+    list.forEach((s) => {
+      const shot = shotOf(s);
+      const img = body.querySelector(`img[data-ts-shot="${CSS.escape(s.id)}"]`);
+      if (img) { if (shot && img.getAttribute("src") !== shot) img.src = shot; else if (!shot) missing = true; }
+      else if (shot && body.querySelector(`.ts-screen-shot[data-id="${CSS.escape(s.id)}"]`)) missing = true;
+    });
+    if (missing) renderLive(true);
+  }
+
   function rowHtml(s) {
     const status = STATUS[s.status] || STATUS.on;
     const end = endsAtFor(s);
     const other = [s.warns ? `${s.warns} copy/paste` : "", s.awayMs ? `${minutesText(s.awayMs)} away` : ""].filter(Boolean).join(" · ");
-    return `<tr class="lvl-${s.level}">
+    return `<tr class="lvl-${s.level}${selected.has(s.id) ? " selected" : ""}">
+      <td class="ts-check"><input type="checkbox" data-ts-select="${esc(s.id)}" aria-label="Select ${esc(s.name)}" ${selected.has(s.id) ? "checked" : ""}></td>
       <td><button type="button" class="ts-name" data-ts-act="timeline" data-id="${esc(s.id)}">${avatar(s.name, s.id)}<span>${esc(s.name)}</span></button></td>
       <td><span class="ts-status ${status.tone}"${status.title ? ` title="${esc(status.title)}"` : ""}>${esc(status.label)}</span></td>
       <td><span class="ts-count lvl-${s.level}">${s.leaves}</span></td>
@@ -685,7 +788,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
         <button type="button" class="btn icon ghost" title="Message" data-ts-act="message" data-id="${esc(s.id)}">${icon("message")}</button>
         <button type="button" class="btn icon ghost" title="${s.locked ? "Unlock screen" : "Lock screen"}" data-ts-act="${s.locked ? "unlock" : "lock"}" data-id="${esc(s.id)}">${icon(s.locked ? "unlock" : "lock")}</button>
         <button type="button" class="btn icon ghost" title="5 more minutes for ${esc(s.name)}" data-ts-act="add-one" data-id="${esc(s.id)}">${icon("clock")}</button>
-        <button type="button" class="btn icon ghost" title="${s.released ? "Put back in the test" : "Let out of the test (sites open again for them)"}" data-ts-act="${s.released ? "unrelease" : "release"}" data-id="${esc(s.id)}">${icon(s.released ? "test" : "door")}</button>
+        <button type="button" class="btn icon ghost" title="${s.released ? "Add back to the test" : "Remove from the test (their browser works as normal)"}" data-ts-act="${s.released ? "unrelease" : "release"}" data-id="${esc(s.id)}">${icon(s.released ? "test" : "door")}</button>
       </td>
     </tr>`;
   }
@@ -740,7 +843,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
               <td>${kindCell(s, ["left-page", "left-browser", "other-app"])}</td>
               <td>${s.awayMs ? esc(minutesText(s.awayMs)) : "—"}</td>
               <td>${kindCell(s, ["copy", "paste", "print", "right-click"])}</td>
-              <td>${s.finishedAt ? esc(new Date(s.finishedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })) : s.released ? "Let out" : "—"}</td>
+              <td>${s.finishedAt ? esc(new Date(s.finishedAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })) : s.released ? "Removed" : "—"}</td>
               <td><button type="button" class="btn icon ghost" title="Timeline" data-ts-act="report-timeline" data-id="${esc(s.id)}">${icon("list")}</button></td>
             </tr>`).join("")}</tbody>
           </table>
@@ -781,7 +884,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
       const k = (kind) => s.byKind?.[kind] || 0;
       rows.push([s.name, flagLabel(s), s.leaves || 0, k("blocked-site"), k("browser-page"), k("left-page"), k("left-browser"), k("other-app"),
         Math.round((s.awayMs || 0) / 6000) / 10, k("copy"), k("paste"), k("print"), k("right-click"),
-        s.finishedAt ? new Date(s.finishedAt).toLocaleTimeString() : s.released ? "Let out" : "", Math.round((s.extraMs || 0) / 60000)]);
+        s.finishedAt ? new Date(s.finishedAt).toLocaleTimeString() : s.released ? "Removed from test" : "", Math.round((s.extraMs || 0) / 60000)]);
     });
     downloadCsv(`${r.title.replace(/[^\w-]+/g, "-")}-${new Date(r.startedAt).toISOString().slice(0, 10)}.csv`, rows);
   }
@@ -835,8 +938,8 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
     renderBadge();
     if (!session || !visible) return;
     const list = students();
-    const sig = JSON.stringify([filter, sort, kindFilter, studentFilter, events.length, events[0]?.id, classroom?.settings?.testModeAllowedLinks, session,
-      list.map((s) => [s.id, s.name, s.status, s.leaves, s.warns, s.extraMs, s.locked, s.released, s.finishedAt, s.last?.at])]);
+    const sig = JSON.stringify([filter, sort, view, kindFilter, studentFilter, events.length, events[0]?.id, classroom?.settings?.testModeAllowedLinks, session,
+      list.map((s) => [s.id, s.name, s.status, s.leaves, s.warns, s.extraMs, s.locked, s.released, s.finishedAt, s.last?.at, liveView() === "screens" ? [siteOf(s).host, Boolean(shotOf(s)), s.record.screenshotReason || ""] : 0])]);
     if (!force && sig === liveSig && body.querySelector(".ts-live-head")) return;
     liveSig = sig;
     const feed = body.querySelector(".ts-events");
@@ -864,6 +967,15 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
     const field = event.target.dataset?.tsField;
     if (field) draft[field] = event.target.type === "checkbox" ? event.target.checked : event.target.value;
     if (event.target.matches("[data-ts-sort]")) { sort = event.target.value; renderLive(true); }
+    if (event.target.matches("[data-ts-select]")) {
+      const pick = event.target.dataset.tsSelect;
+      if (pick === "all") {
+        const ids = [...body.querySelectorAll("[data-ts-select]:not([data-ts-select='all'])")].map((el) => el.dataset.tsSelect);
+        if (event.target.checked) ids.forEach((id) => selected.add(id)); else ids.forEach((id) => selected.delete(id));
+      } else if (event.target.checked) selected.add(pick);
+      else selected.delete(pick);
+      renderLive(true);
+    }
     if (event.target.matches("[data-ts-kind]")) { kindFilter = event.target.value; renderLive(true); }
   });
 
@@ -871,6 +983,12 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
     const filterBtn = event.target.closest("[data-ts-filter]");
     if (filterBtn) {
       filter = filter === filterBtn.dataset.tsFilter && filterBtn.classList.contains("ts-stat") ? "all" : filterBtn.dataset.tsFilter;
+      renderLive(true);
+      return;
+    }
+    const viewBtn = event.target.closest("[data-ts-view]");
+    if (viewBtn) {
+      view = viewBtn.dataset.tsView;
       renderLive(true);
       return;
     }
@@ -908,9 +1026,17 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
         case "unlock": await unlockStudents([id]); toast?.(`${name}'s screen is unlocked.`, "success"); break;
         case "lock-all": await lockStudents((roster || []).map((s) => s.id)); toast?.("Every screen is locked.", "success"); break;
         case "unlock-all": await unlockStudents((roster || []).map((s) => s.id)); toast?.("Every screen is unlocked.", "success"); break;
-        case "release": await release(id); break;
-        case "unrelease": await release(id, true); break;
+        case "release": await release([id]); break;
+        case "unrelease": await release([id], true); break;
+        case "bulk-release": await release([...selected]); selected.clear(); renderLive(true); break;
+        case "bulk-unrelease": await release([...selected], true); selected.clear(); renderLive(true); break;
+        case "bulk-message": await messageStudents([...selected], selected.size === 1 ? studentById([...selected][0])?.name || "student" : `${selected.size} students`); break;
+        case "bulk-lock": await lockStudents([...selected]); toast?.(`${selected.size} screen${selected.size === 1 ? "" : "s"} locked.`, "success"); break;
+        case "bulk-unlock": await unlockStudents([...selected]); toast?.(`${selected.size} screen${selected.size === 1 ? "" : "s"} unlocked.`, "success"); break;
+        case "bulk-time": await addTime([...selected], 5); break;
+        case "bulk-clear": selected.clear(); renderLive(true); break;
         case "timeline": timeline = { studentId: id }; renderOverlay(); break;
+        case "screen": openScreen?.(classId, id); break;
         case "clear-student": studentFilter = ""; renderLive(true); break;
         case "close-overlay":
           if (timeline?.report) { timeline = null; renderOverlay(); break; }
@@ -972,11 +1098,13 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
       session = next;
       watchEvents();
       if (changedTest) {
+        view = "";
+        selected.clear();
         if (visible) render();
         renderBadge();
         return;
       }
-      if (session) { autoLock(); renderLive(); } else renderBadge();
+      if (session) { autoLock(); renderLive(); patchScreens(); } else renderBadge();
     },
     onShow() {
       visible = true;

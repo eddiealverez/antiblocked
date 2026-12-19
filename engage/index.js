@@ -6,7 +6,7 @@ import { createLessons } from "./lessons.js";
 import { createAiTools } from "./ai-tools.js";
 import { createTests } from "./tests.js";
 
-export function createEngage({ db, toast, askText, getUid, getTeacherName, getIdToken, apiBase, openTab, sendCommand }) {
+export function createEngage({ db, toast, askText, getUid, getTeacherName, getIdToken, apiBase, openTab, sendCommand, openScreen }) {
   let activeTab = "";
   const chat = createChat({
     db,
@@ -19,7 +19,7 @@ export function createEngage({ db, toast, askText, getUid, getTeacherName, getId
   const tools = createClassTools({ db, root: document.getElementById("classtools-tab"), toast });
   const lessons = createLessons({ db, root: document.getElementById("lessons-tab"), toast, getUid, getTeacherName });
   const aiTools = createAiTools({ db, root: document.getElementById("aitools-tab"), toast, getUid, getIdToken, apiBase, openTab });
-  const tests = createTests({ db, root: document.getElementById("tests-tab"), toast, askText, getUid, getTeacherName, sendCommand, navBadge: document.getElementById("nav-tests-badge") });
+  const tests = createTests({ db, root: document.getElementById("tests-tab"), toast, askText, getUid, getTeacherName, sendCommand, openScreen, navBadge: document.getElementById("nav-tests-badge") });
 
   document.addEventListener("visibilitychange", () => {
     if (activeTab === "chat") chat.onShow();

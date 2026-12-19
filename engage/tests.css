@@ -202,3 +202,37 @@
 #app-view .screen-chip.test { background: var(--brand-tint); color: var(--brand-text); font-weight: 600; }
 #app-view .ts-warnline { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #f59e0b 12%, transparent); border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent); font-size: 13px; line-height: 1.45; }
 #app-view .ts-warnline .ts-ico { flex: none; width: 18px; height: 18px; color: #b45309; margin-top: 1px; }
+
+/* Live screens during a test */
+#app-view .ts-roster-head .seg-btn .ts-ico { width: 14px; height: 14px; margin-right: 5px; vertical-align: -2px; }
+#app-view .ts-screens { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; padding: 4px 0 2px; }
+#app-view .ts-screen { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); overflow: hidden; display: flex; flex-direction: column; min-width: 0; }
+#app-view .ts-screen.lvl-high { border-color: color-mix(in srgb, var(--brand) 55%, var(--border)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--brand) 35%, transparent); }
+#app-view .ts-screen.leaving { box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 60%, transparent); }
+#app-view .ts-screen-shot { position: relative; display: block; width: 100%; aspect-ratio: 16 / 10; padding: 0; border: 0; border-bottom: 1px solid var(--border); background: var(--surface-3); cursor: zoom-in; overflow: hidden; }
+#app-view .ts-screen-shot img { width: 100%; height: 100%; object-fit: cover; object-position: top center; display: block; }
+#app-view .ts-screen.offline .ts-screen-shot, #app-view .ts-screen.gone .ts-screen-shot { opacity: .6; }
+#app-view .ts-screen-empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 12px; color: var(--faint); font-size: 12.5px; text-align: center; }
+#app-view .ts-screen-veil { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 6px; background: rgba(17, 24, 39, .55); color: #fff; font-weight: 600; font-size: 13px; }
+#app-view .ts-screen-veil .ts-ico { width: 16px; height: 16px; }
+#app-view .ts-screen-count { position: absolute; top: 8px; right: 8px; min-width: 24px; height: 24px; padding: 0 7px; border-radius: 999px; display: grid; place-items: center; font: 700 12px var(--font); background: #fff4e5; color: #b54708; box-shadow: 0 2px 6px rgba(0,0,0,.15); }
+#app-view .ts-screen-count.lvl-high { background: var(--brand); color: #fff; }
+#app-view .ts-screen-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px 2px; min-width: 0; }
+#app-view .ts-screen-meta .ts-name { min-width: 0; }
+#app-view .ts-screen-meta .ts-name span { overflow: hidden; text-overflow: ellipsis; }
+#app-view .ts-screen-meta .ts-status { flex: none; }
+#app-view .ts-screen-site { padding: 0 10px; font-size: 12px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#app-view .ts-screen-actions { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 6px 10px; margin-top: auto; }
+#app-view .ts-screen-actions .btn.icon { width: 28px; min-height: 28px; padding: 0; }
+
+/* Picking students for a bulk action */
+#app-view .ts-check { width: 28px; padding-right: 0 !important; }
+#app-view .ts-check input, #app-view .ts-screen-pick input { width: 16px; height: 16px; accent-color: var(--brand); cursor: pointer; }
+#app-view .ts-table tr.selected td { background: color-mix(in srgb, var(--brand) 6%, transparent); }
+#app-view .ts-bulk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 10px; padding: 8px 10px; border-radius: 10px; background: var(--surface-2); border: 1px solid var(--border); }
+#app-view .ts-bulk strong { margin-right: 6px; font-size: 13px; }
+#app-view .ts-bulk .btn .ts-ico { width: 14px; height: 14px; margin-right: 5px; }
+#app-view .ts-screen { position: relative; }
+#app-view .ts-screen-pick { position: absolute; top: 8px; left: 8px; z-index: 2; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 7px; background: rgba(255,255,255,.92); box-shadow: 0 1px 4px rgba(0,0,0,.18); cursor: pointer; }
+#app-view .ts-screen.selected { box-shadow: 0 0 0 2px var(--brand); }
+#app-view .ts-screen.released .ts-screen-shot, #app-view .ts-screen.outsession .ts-screen-shot { opacity: .55; }
