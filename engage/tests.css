@@ -15,7 +15,7 @@
 #app-view .ts-empty h3 { margin: 6px 0 0; }
 
 /* ---------- Setup ---------- */
-#app-view .ts-setup { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+#app-view .ts-setup { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 18px; align-items: start; }
 #app-view .ts-form { padding: 22px; }
 #app-view .ts-card-head { display: flex; gap: 12px; align-items: flex-start; margin-bottom: 12px; }
 #app-view .ts-card-head h3 { margin: 0; font-size: 17px; }
@@ -101,7 +101,7 @@
 #app-view .ts-stat.bad strong { color: var(--brand-text); }
 #app-view .ts-stat.warn strong { color: #b54708; }
 
-#app-view .ts-live-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+#app-view .ts-live-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
 #app-view .ts-roster { padding: 12px 14px; overflow: auto; }
 #app-view .ts-roster-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 6px; flex-wrap: wrap; }
 #app-view .ts-sort { display: flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12.5px; }
@@ -110,10 +110,10 @@
 }
 #app-view .ts-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 #app-view .ts-table th {
-  padding: 8px; border-bottom: 1px solid var(--border); color: var(--faint); font-size: 11.5px; font-weight: 600;
+  padding: 8px 6px; border-bottom: 1px solid var(--border); color: var(--faint); font-size: 11.5px; font-weight: 600;
   text-align: left; text-transform: uppercase; letter-spacing: .04em; white-space: nowrap;
 }
-#app-view .ts-table td { padding: 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+#app-view .ts-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: middle; }
 #app-view .ts-table tr:last-child td { border-bottom: 0; }
 #app-view .ts-table tr.lvl-high td:first-child { box-shadow: inset 3px 0 0 var(--brand); }
 #app-view .ts-name { display: inline-flex; align-items: center; gap: 8px; padding: 0; border: 0; background: none; color: var(--text); font: 600 13.5px var(--font); cursor: pointer; }
@@ -129,11 +129,11 @@
 #app-view .ts-count { display: inline-grid; place-items: center; min-width: 26px; height: 24px; padding: 0 6px; border-radius: 7px; font-weight: 700; background: var(--surface-3); color: var(--muted); }
 #app-view .ts-count.lvl-mid { background: #fff4e5; color: #b54708; }
 #app-view .ts-count.lvl-high { background: var(--brand); color: #fff; }
-#app-view .ts-last { color: var(--text-2); max-width: 220px; }
+#app-view .ts-last { color: var(--text-2); max-width: 170px; }
 #app-view .ts-left { font: 600 13px var(--mono); font-variant-numeric: tabular-nums; white-space: nowrap; }
 #app-view .ts-left small { display: block; font: 500 11px var(--font); color: var(--green); }
 #app-view .ts-row-actions { white-space: nowrap; text-align: right; }
-#app-view .ts-row-actions .btn.icon { width: 30px; min-height: 30px; }
+#app-view .ts-row-actions .btn.icon { width: 28px; min-height: 28px; padding: 0; }
 
 #app-view .ts-feed { padding: 14px; position: sticky; top: 76px; max-height: calc(100vh - 96px); display: flex; flex-direction: column; }
 #app-view .ts-feed-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
@@ -184,7 +184,11 @@
 #app-view .ts-report-scroll .eg-avatar { vertical-align: middle; margin-right: 6px; }
 
 @media (max-width: 1180px) {
-  #app-view .ts-setup, #app-view .ts-live-grid { grid-template-columns: 1fr; }
+  #app-view .ts-setup { grid-template-columns: 1fr; }
+}
+/* The live table needs the room: the activity feed goes under it on smaller screens. */
+@media (max-width: 1380px) {
+  #app-view .ts-live-grid { grid-template-columns: 1fr; }
   #app-view .ts-feed { position: static; max-height: 420px; }
 }
 @media (max-width: 760px) {
@@ -196,3 +200,5 @@
 
 /* Screens page: a student's leave attempts during a test */
 #app-view .screen-chip.test { background: var(--brand-tint); color: var(--brand-text); font-weight: 600; }
+#app-view .ts-warnline { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, #f59e0b 12%, transparent); border: 1px solid color-mix(in srgb, #f59e0b 35%, transparent); font-size: 13px; line-height: 1.45; }
+#app-view .ts-warnline .ts-ico { flex: none; width: 18px; height: 18px; color: #b45309; margin-top: 1px; }

@@ -38,6 +38,9 @@ const QUICK_SITES = [
 ];
 const DEFAULT_OPTIONS = { blockApps: true, warnOnLeave: true, blockCopyPaste: false, allowHandIn: true, lockAfter: 0, autoEnd: false };
 const RECENT_MS = 25000;
+// An extension that supports tests reports "started" within seconds of seeing the test.
+// Online this long after the start with nothing reported means an older extension.
+const NO_REPORT_MS = 45000;
 const newId = (prefix) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 const ICONS = {
@@ -82,6 +85,14 @@ function cleanLinks(text) {
     .map((line) => line.trim().replace(/^https?:\/\//i, "").replace(/\/+$/, ""))
     .filter((line) => /^[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?$/i.test(line))))
     .slice(0, 10);
+}
+
+// A student's line in a report: what the teacher should do about them.
+function flagLabel(s) {
+  if (s.level === "high") return "Review";
+  if (s.level === "mid") return "Check";
+  if (s.started) return "Clean";
+  return s.noReport ? "No reports (old extension)" : "Didn't start";
 }
 
 function eventText(event) {
@@ -192,7 +203,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
       else if (finishedAt) status = "done";
       else if (!s.online) status = started ? "gone" : "offline";
       else if (locked) status = "locked";
-      else if (!started) status = "waiting";
+      else if (!started) status = Date.now() - (session?.startedAt || 0) > NO_REPORT_MS ? "noext" : "waiting";
       else if (last && TEST_EVENT_KINDS[last.kind]?.leave && Date.now() - (last.at || 0) < RECENT_MS) status = "leaving";
       const level = leaves >= 3 ? "high" : leaves >= 1 || warns >= 3 ? "mid" : "low";
       return { ...s, record, leaves, warns, awayMs, started, finishedAt, last, released, locked, extraMs, status, level, count: mine.length };
@@ -204,6 +215,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
     leaving: { label: "Trying to leave", tone: "bad" },
     locked: { label: "Locked", tone: "bad" },
     waiting: { label: "Not started", tone: "muted" },
+    noext: { label: "Needs update", tone: "warn", title: "Online, but their AntiBlocked extension is older than 1.7 and can't report test activity. Sites are still limited to the test." },
     offline: { label: "Offline", tone: "muted" },
     gone: { label: "Went offline", tone: "warn" },
     done: { label: "Handed in", tone: "info" },
@@ -349,6 +361,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
         events: s.count,
         byKind,
         started: s.started,
+        noReport: s.status === "noext",
         finishedAt: s.finishedAt || 0,
         extraMs: s.extraMs || 0,
         released: s.released,
@@ -499,7 +512,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
               <select id="ts-minutes" class="ts-input" data-ts-field="minutes">${timeOptions}</select>
             </div>
             <div>
-              <label class="ts-label" for="ts-lock">Lock a student's screen</label>
+              <label class="ts-label" for="ts-lock" title="Works while your AntiBlocked dashboard is open, in any tab.">Lock a student's screen</label>
               <select id="ts-lock" class="ts-input" data-ts-field="lockAfter">${lockOptions}</select>
             </div>
           </div>
@@ -509,7 +522,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
             ${toggleRow("blockCopyPaste", "Turn off copy, paste, right-click and print", "Every attempt is still logged for you.")}
             ${toggleRow("allowHandIn", "Let students hand in", "An \"I'm finished\" button in the extension. You see who's done.")}
             ${toggleRow("blockApps", "Block other apps on Chromebooks", "Opening an app outside Chrome covers the screen.")}
-            ${toggleRow("autoEnd", "End the test when time runs out", "Needs a time limit and this page open. Extra time you give is waited for.")}
+            ${toggleRow("autoEnd", "End the test when time runs out", "Needs a time limit. Each student's sites open again when their time (plus any extra) is up, even if this page is closed.")}
           </div>
 
           <div class="ts-actions">
@@ -575,7 +588,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
         || (filter === "flagged" && s.leaves > 0)
         || (filter === "active" && ["on", "leaving", "locked"].includes(s.status))
         || (filter === "done" && ["done", "released"].includes(s.status))
-        || (filter === "missing" && ["offline", "gone", "waiting"].includes(s.status)))
+        || (filter === "missing" && ["offline", "gone", "waiting", "noext"].includes(s.status)))
       .sort((a, b) => sort === "name" ? a.name.localeCompare(b.name) : (b.leaves - a.leaves) || (b.warns - a.warns) || a.name.localeCompare(b.name));
     const links = classroom?.settings?.testModeAllowedLinks || [];
     const feed = events.filter((e) => e.kind !== "started" && (!kindFilter || e.kind === kindFilter) && (!studentFilter || e.studentId === studentFilter));
@@ -604,6 +617,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
           ${opts.allowHandIn ? '<span class="ts-tag">Hand-in on</span>' : ""}
           ${opts.autoEnd ? '<span class="ts-tag">Ends on time</span>' : ""}
         </div>
+        ${counts((s) => s.status === "noext") ? `<p class="ts-warnline">${icon("shield")}<span><strong>${counts((s) => s.status === "noext")} student${counts((s) => s.status === "noext") === 1 ? "'s" : "s'"} extension can't report this test.</strong> Their sites are still limited to the test, but leave attempts won't show up until AntiBlocked updates to 1.7 on their Chromebook (it updates on its own, or restart Chrome).</span></p>` : ""}
         <div class="ts-live-actions">
           <button class="btn" type="button" data-ts-act="add-all" data-min="5">${icon("plus")}5 min for all</button>
           <button class="btn" type="button" data-ts-act="message-all">${icon("message")}Message all</button>
@@ -616,7 +630,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
         <button type="button" class="card ts-stat ${filter === "active" ? "active" : ""}" data-ts-filter="active"><span>Working</span><strong>${counts((s) => ["on", "leaving", "locked"].includes(s.status))}</strong><small>of ${list.length}</small></button>
         <button type="button" class="card ts-stat bad ${filter === "flagged" ? "active" : ""}" data-ts-filter="flagged"><span>Tried to leave</span><strong>${flagged}</strong><small>${list.reduce((n, s) => n + s.leaves, 0)} attempts</small></button>
         <button type="button" class="card ts-stat ${filter === "done" ? "active" : ""}" data-ts-filter="done"><span>Handed in</span><strong>${counts((s) => s.status === "done" || s.status === "released")}</strong><small>${opts.allowHandIn ? "finished" : "hand-in off"}</small></button>
-        <button type="button" class="card ts-stat warn ${filter === "missing" ? "active" : ""}" data-ts-filter="missing"><span>Not on the test</span><strong>${counts((s) => ["offline", "gone", "waiting"].includes(s.status))}</strong><small>offline or not started</small></button>
+        <button type="button" class="card ts-stat warn ${filter === "missing" ? "active" : ""}" data-ts-filter="missing"><span>Not on the test</span><strong>${counts((s) => ["offline", "gone", "waiting", "noext"].includes(s.status))}</strong><small>offline, not started or needs update</small></button>
       </div>
 
       <div class="ts-live-grid">
@@ -662,7 +676,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
     const other = [s.warns ? `${s.warns} copy/paste` : "", s.awayMs ? `${minutesText(s.awayMs)} away` : ""].filter(Boolean).join(" · ");
     return `<tr class="lvl-${s.level}">
       <td><button type="button" class="ts-name" data-ts-act="timeline" data-id="${esc(s.id)}">${avatar(s.name, s.id)}<span>${esc(s.name)}</span></button></td>
-      <td><span class="ts-status ${status.tone}">${esc(status.label)}</span></td>
+      <td><span class="ts-status ${status.tone}"${status.title ? ` title="${esc(status.title)}"` : ""}>${esc(status.label)}</span></td>
       <td><span class="ts-count lvl-${s.level}">${s.leaves}</span></td>
       <td class="ts-faint">${esc(other || "—")}</td>
       <td class="ts-last">${s.last ? `${esc(TEST_EVENT_KINDS[s.last.kind]?.short || s.last.kind)}${s.last.domain && s.last.kind === "blocked-site" ? ` · ${esc(s.last.domain)}` : ""} <span class="ts-faint">${esc(agoText(s.last.at))}</span>` : '<span class="ts-faint">—</span>'}</td>
@@ -720,7 +734,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
             <thead><tr><th>Student</th><th>Flag</th><th>Leave attempts</th><th>Other sites / tabs</th><th>Left page / Chrome / apps</th><th>Time away</th><th>Copy / paste / print</th><th>Handed in</th><th></th></tr></thead>
             <tbody>${list.map((s) => `<tr class="lvl-${s.level}">
               <td>${avatar(s.name, s.id)} ${esc(s.name)}</td>
-              <td><span class="ts-status ${s.level === "high" ? "bad" : s.level === "mid" ? "warn" : s.started ? "ok" : "muted"}">${s.level === "high" ? "Review" : s.level === "mid" ? "Check" : s.started ? "Clean" : "Didn't start"}</span></td>
+              <td><span class="ts-status ${s.level === "high" ? "bad" : s.level === "mid" ? "warn" : s.started ? "ok" : "muted"}"${s.noReport ? ' title="Their extension was too old to report this test."' : ""}>${flagLabel(s)}</span></td>
               <td><span class="ts-count lvl-${s.level}">${s.leaves || 0}</span></td>
               <td>${kindCell(s, ["blocked-site", "browser-page"])}</td>
               <td>${kindCell(s, ["left-page", "left-browser", "other-app"])}</td>
@@ -765,7 +779,7 @@ export function createTests({ db, root, toast, askText, getUid, getTeacherName, 
     const rows = [["Student", "Flag", "Leave attempts", "Other sites", "New tabs / Chrome pages", "Left page", "Left Chrome", "Other apps", "Time away (min)", "Copy", "Paste", "Print", "Right-click", "Handed in", "Extra time (min)"]];
     Object.values(r.students || {}).sort((a, b) => a.name.localeCompare(b.name)).forEach((s) => {
       const k = (kind) => s.byKind?.[kind] || 0;
-      rows.push([s.name, s.level === "high" ? "Review" : s.level === "mid" ? "Check" : "Clean", s.leaves || 0, k("blocked-site"), k("browser-page"), k("left-page"), k("left-browser"), k("other-app"),
+      rows.push([s.name, flagLabel(s), s.leaves || 0, k("blocked-site"), k("browser-page"), k("left-page"), k("left-browser"), k("other-app"),
         Math.round((s.awayMs || 0) / 6000) / 10, k("copy"), k("paste"), k("print"), k("right-click"),
         s.finishedAt ? new Date(s.finishedAt).toLocaleTimeString() : s.released ? "Let out" : "", Math.round((s.extraMs || 0) / 60000)]);
     });
